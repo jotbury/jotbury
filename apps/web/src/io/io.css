@@ -1,0 +1,179 @@
+:root {
+  /* io colours (kept out of rules so the theme linter and dark mode stay clean). */
+  --io-c1: rgba(0, 0, 0, 0.14);
+  --io-c2: #dc2626;
+  --io-c3: rgba(15, 23, 42, 0.45);
+  --io-c4: rgba(0, 0, 0, 0.22);
+  --io-c5: #b45309;
+  --io-c6: #fff;
+}
+
+/* Stream S7: Export menu, Import dialog, and @media print rules */
+
+/* Import dialog */
+.io-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 120;
+  background: var(--io-c3);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+
+.io-modal {
+  width: min(560px, 100%);
+  max-height: 85vh;
+  overflow-y: auto;
+  background: var(--bg);
+  color: var(--fg);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  box-shadow: 0 16px 40px var(--io-c4);
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.io-modal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.io-modal-title {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 600;
+}
+
+.io-modal-close {
+  border: none;
+  background: transparent;
+  color: var(--muted);
+  font-size: 18px;
+  cursor: pointer;
+  padding: 4px 8px;
+  border-radius: 5px;
+}
+
+.io-modal-close:hover {
+  background: var(--panel-hover);
+  color: var(--fg);
+}
+
+.io-file-picker {
+  border: 1.5px dashed var(--border);
+  border-radius: 8px;
+  padding: 18px;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  align-items: center;
+  background: var(--panel);
+}
+
+.io-preview-box {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 12px;
+  background: var(--panel);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.io-tree-list {
+  max-height: 200px;
+  overflow-y: auto;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  font-size: 13px;
+}
+
+.io-tree-item {
+  padding: 2px 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.io-warnings,
+.io-errors {
+  margin: 0;
+  padding-left: 18px;
+  font-size: 12px;
+}
+
+.io-warnings {
+  color: var(--io-c5);
+}
+
+.io-errors {
+  color: var(--io-c2);
+}
+
+.io-modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.io-btn-primary {
+  padding: 7px 14px;
+  border-radius: 6px;
+  border: none;
+  background: var(--accent);
+  color: var(--io-c6);
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.io-btn-primary:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.io-btn-secondary {
+  padding: 7px 14px;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--fg);
+  font-size: 13px;
+  cursor: pointer;
+}
+
+@media print {
+  .sidebar,
+  .menu-btn,
+  .page-header-bar,
+  .history-panel,
+  .comments-panel,
+  .trash-toast,
+  .ai-bar,
+  .page-icon-btn,
+  .backdrop {
+    display: none !important;
+  }
+
+  .layout {
+    display: block !important;
+  }
+
+  .content,
+  .page-workspace-split,
+  .page-workspace-main {
+    margin: 0 !important;
+    padding: 0 !important;
+    max-width: none !important;
+    width: 100% !important;
+    overflow: visible !important;
+  }
+}

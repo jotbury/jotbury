@@ -1,0 +1,40 @@
+# deps
+node_modules/
+.pnpm-store/
+
+# builds
+dist/
+dist-standalone/
+build/
+*.tsbuildinfo
+
+# env / secrets
+.env
+.env.*
+!.env.example
+
+# data / runtime
+*.db
+*.sqlite
+data/
+uploads/
+assets/
+
+# logs
+*.log
+logs/
+
+# os / editor
+.DS_Store
+.idea/
+.vscode/
+
+# local agent worktrees (never tracked)
+.claude/
+
+# backups made as the README describes
+backup/
+
+# lock held while a Jotbury script runs
+.lock/
+.upgrade-from

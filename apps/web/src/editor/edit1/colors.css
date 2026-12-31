@@ -1,0 +1,71 @@
+:root {
+  /* Notion's named colours: text on the left, background on the right. Dark values below. */
+  --wc-text-gray: #787774;
+  --wc-text-brown: #9f6b53;
+  --wc-text-orange: #d9730d;
+  --wc-text-yellow: #cb912f;
+  --wc-text-green: #448361;
+  --wc-text-blue: #337ea9;
+  --wc-text-purple: #9065b0;
+  --wc-text-pink: #c14c8a;
+  --wc-text-red: #d44c47;
+  --wc-bg-gray: #f1f1ef;
+  --wc-bg-brown: #f4eeee;
+  --wc-bg-orange: #fbecdd;
+  --wc-bg-yellow: #fbf3db;
+  --wc-bg-green: #edf3ec;
+  --wc-bg-blue: #e7f3f8;
+  --wc-bg-purple: #f4f0f7;
+  --wc-bg-pink: #faf1f5;
+  --wc-bg-red: #fdebec;
+}
+
+[data-theme='dark'] {
+  --wc-text-gray: #979a9b;
+  --wc-text-brown: #937264;
+  --wc-text-orange: #ffa344;
+  --wc-text-yellow: #ffdc49;
+  --wc-text-green: #4dab9a;
+  --wc-text-blue: #529cca;
+  --wc-text-purple: #9a6dd7;
+  --wc-text-pink: #e255a1;
+  --wc-text-red: #ff7369;
+  --wc-bg-gray: #454b4e;
+  --wc-bg-brown: #434040;
+  --wc-bg-orange: #594a3a;
+  --wc-bg-yellow: #59563b;
+  --wc-bg-green: #354c4b;
+  --wc-bg-blue: #364954;
+  --wc-bg-purple: #443f57;
+  --wc-bg-pink: #533b4c;
+  --wc-bg-red: #594141;
+}
+
+/* Inline marks (classes written by named-colors.ts) and block colours (data attributes). */
+.wc-text-gray, [data-block-text='gray'] { color: var(--wc-text-gray); }
+.wc-text-brown, [data-block-text='brown'] { color: var(--wc-text-brown); }
+.wc-text-orange, [data-block-text='orange'] { color: var(--wc-text-orange); }
+.wc-text-yellow, [data-block-text='yellow'] { color: var(--wc-text-yellow); }
+.wc-text-green, [data-block-text='green'] { color: var(--wc-text-green); }
+.wc-text-blue, [data-block-text='blue'] { color: var(--wc-text-blue); }
+.wc-text-purple, [data-block-text='purple'] { color: var(--wc-text-purple); }
+.wc-text-pink, [data-block-text='pink'] { color: var(--wc-text-pink); }
+.wc-text-red, [data-block-text='red'] { color: var(--wc-text-red); }
+
+.wc-bg-gray, [data-block-bg='gray'] { background-color: var(--wc-bg-gray); }
+.wc-bg-brown, [data-block-bg='brown'] { background-color: var(--wc-bg-brown); }
+.wc-bg-orange, [data-block-bg='orange'] { background-color: var(--wc-bg-orange); }
+.wc-bg-yellow, [data-block-bg='yellow'] { background-color: var(--wc-bg-yellow); }
+.wc-bg-green, [data-block-bg='green'] { background-color: var(--wc-bg-green); }
+.wc-bg-blue, [data-block-bg='blue'] { background-color: var(--wc-bg-blue); }
+.wc-bg-purple, [data-block-bg='purple'] { background-color: var(--wc-bg-purple); }
+.wc-bg-pink, [data-block-bg='pink'] { background-color: var(--wc-bg-pink); }
+.wc-bg-red, [data-block-bg='red'] { background-color: var(--wc-bg-red); }
+
+mark.wc-bg-gray, mark.wc-bg-brown, mark.wc-bg-orange, mark.wc-bg-yellow, mark.wc-bg-green,
+mark.wc-bg-blue, mark.wc-bg-purple, mark.wc-bg-pink, mark.wc-bg-red {
+  color: inherit;
+  border-radius: 3px;
+}
+
+[data-block-bg] { border-radius: 4px; }

@@ -1,0 +1,46 @@
+{
+  "name": "@jotbury/api",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node src/server.ts",
+    "start:dev": "APP_DATABASE_URL=postgresql://notion_test_user@127.0.0.1:5432/notion_test AUTH_DATABASE_URL=postgresql://notion_auth_user@127.0.0.1:5432/notion_test JWT_SECRET=dev-only-local-not-production PORT=3000 node src/server.ts",
+    "test": "NODE_ENV=test FILE_DIR=/dev/null/files IMAGE_DIR=/dev/null/images LOGIN_REJECT_FLOOR_MS=100 sh test/crash-recorder/run.sh node --import ./test/helpers/cheap-passwords.mjs --import ./test/helpers/no-disk-wait.mjs --test --test-concurrency=1",
+    "typecheck": "tsc --noEmit",
+    "lint": "tsc --noEmit --noUnusedLocals --noUnusedParameters",
+    "migrate": "prisma migrate dev",
+    "generate": "prisma generate"
+  },
+  "dependencies": {
+    "@fastify/cors": "^11.4.3",
+    "@fastify/helmet": "^13.2.0",
+    "@fastify/rate-limit": "^11.2.2",
+    "@fastify/static": "^10.1.12",
+    "@fastify/websocket": "11.3.7",
+    "@modelcontextprotocol/sdk": "1.32.2",
+    "@prisma/client": "^5.22.0",
+    "@jotbury/shared": "workspace:*",
+    "argon2": "^0.41.1",
+    "csv-parse": "7.0.3",
+    "fastify": "^5.1.0",
+    "fflate": "0.8.3",
+    "jsonwebtoken": "^9.0.2",
+    "lib0": "0.2.120",
+    "nodemailer": "^10.6.1",
+    "pg": "^8.13.0",
+    "sharp": "^0.35.5",
+    "y-protocols": "1.0.7",
+    "yjs": "13.6.33",
+    "zod": "^4.6.6"
+  },
+  "devDependencies": {
+    "@types/jsonwebtoken": "^9.0.7",
+    "@types/node": "^22.9.0",
+    "@types/nodemailer": "^8.0.2",
+    "@types/pg": "^8.11.10",
+    "prisma": "^5.22.0",
+    "typescript": "^5.6.3",
+    "ws": "8.23.0"
+  }
+}

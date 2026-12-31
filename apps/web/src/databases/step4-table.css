@@ -1,0 +1,44 @@
+/* Step 4: row panel (title, properties, body). */
+.db-peek-topbar {
+  padding-block: 6px;
+}
+
+.db-peek-menu-anchor {
+  position: relative;
+  display: inline-flex;
+}
+
+.db-peek-menu {
+  position: absolute;
+  top: calc(100% + 4px);
+  right: 0;
+  z-index: 5;
+  min-width: 160px;
+  padding: 4px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  box-shadow: var(--shadow-popup);
+}
+
+.db-peek-add-prop {
+  margin-top: 4px;
+}
+
+.db-peek-add-prop-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border: none;
+  background: transparent;
+  color: var(--muted);
+  font-size: 12px;
+  padding: 4px 6px 4px 0;
+  border-radius: 5px;
+  cursor: pointer;
+}
+
+.db-peek-add-prop-btn:hover {
+  background: var(--panel);
+  color: var(--fg);
+}

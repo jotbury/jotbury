@@ -1,0 +1,58 @@
+:root {
+  /* ask colours (kept out of rules so the theme linter and dark mode stay clean). */
+  --ask-c1: #e5e7eb;
+  --ask-c2: #2563eb;
+  --ask-c3: #fff;
+  --ask-c4: rgba(0, 0, 0, 0.04);
+}
+
+.ask-ai-modes {
+  display: flex;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+
+.ask-ai-mode-btn {
+  border: 1px solid var(--border, var(--ask-c1));
+  background: transparent;
+  color: inherit;
+  border-radius: 6px;
+  padding: 4px 10px;
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.ask-ai-mode-btn.active {
+  background: var(--accent, var(--ask-c2));
+  border-color: var(--accent, var(--ask-c2));
+  color: var(--ask-c3);
+}
+
+.ask-ai-sources {
+  margin-top: 10px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.ask-ai-sources-label {
+  font-size: 12px;
+  opacity: 0.7;
+  margin-right: 2px;
+}
+
+.ask-ai-source-chip {
+  border: 1px solid var(--border, var(--ask-c1));
+  background: var(--surface-2, var(--ask-c4));
+  color: inherit;
+  border-radius: 999px;
+  padding: 3px 10px;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.ask-ai-source-chip:hover {
+  border-color: var(--accent, var(--ask-c2));
+}

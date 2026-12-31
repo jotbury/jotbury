@@ -1,0 +1,149 @@
+# Jotbury: PostgreSQL, a one-shot database migration, and the app. Start with ./install.sh (it writes .env).
+name: jotbury
+
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: 10m
+    max-file: "3"
+
+services:
+  postgres:
+    image: postgres:17.11-bookworm@sha256:665dc7b37ac52a17e298511414c21d23ffa4e6a6ef6225b3e5d59c7afb35e994
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: jotbury
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?run ./install.sh first}
+      POSTGRES_INITDB_ARGS: --auth-host=scram-sha-256
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    # Not published on the host, and on a network with no way out.
+    networks: [db]
+    healthcheck:
+      # Over TCP: while a new database is being set up, only the local socket answers.
+      test: ["CMD", "pg_isready", "-q", "-h", "127.0.0.1", "-U", "postgres", "-d", "jotbury"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 10s
+    cap_drop: [ALL]
+    # What the image's start script needs to own its data folder and switch to the postgres user.
+    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER, SETGID, SETUID]
+    security_opt: ["no-new-privileges:true"]
+    logging: *logging
+
+  migrate:
+    build: .
+    image: jotbury:local
+    command: ["node", "/app/docker/migrate.mjs"]
+    restart: "no"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?run ./install.sh first}
+      APP_DB_PASSWORD: ${APP_DB_PASSWORD:?run ./install.sh first}
+      AUTH_DB_PASSWORD: ${AUTH_DB_PASSWORD:?run ./install.sh first}
+      WORKER_DB_PASSWORD: ${WORKER_DB_PASSWORD:?run ./install.sh first}
+    networks: [db]
+    healthcheck:
+      disable: true
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    logging: *logging
+
+  app:
+    image: jotbury:local
+    pull_policy: never # built by the migrate service above
+    restart: unless-stopped
+    init: true
+    stop_grace_period: 30s # open pages are saved on shutdown
+    depends_on:
+      postgres:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    ports:
+      - "${JOTBURY_BIND:-127.0.0.1}:${JOTBURY_PORT:-3000}:3000"
+    # Listed one by one on purpose: the app never gets the database superuser password.
+    environment:
+      APP_DB_PASSWORD: ${APP_DB_PASSWORD:?run ./install.sh first}
+      AUTH_DB_PASSWORD: ${AUTH_DB_PASSWORD:?run ./install.sh first}
+      WORKER_DB_PASSWORD: ${WORKER_DB_PASSWORD:?run ./install.sh first}
+      JWT_SECRET: ${JWT_SECRET:?run ./install.sh first}
+      JOTBURY_INSTANCE_ADMINS: ${JOTBURY_INSTANCE_ADMINS:-}
+      AUTH_ALLOW_REGISTRATION: ${AUTH_ALLOW_REGISTRATION:-}
+      PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:-}
+      CORS_ORIGIN: ${CORS_ORIGIN:-}
+      JOTBURY_PROXY_HOPS: ${JOTBURY_PROXY_HOPS:-}
+      MAIL_HOST: ${MAIL_HOST:-}
+      MAIL_PORT: ${MAIL_PORT:-}
+      MAIL_SECURE: ${MAIL_SECURE:-}
+      MAIL_USER: ${MAIL_USER:-}
+      MAIL_PASSWORD: ${MAIL_PASSWORD:-}
+      MAIL_FROM: ${MAIL_FROM:-Jotbury <jotbury@localhost>}
+      WEBHOOK_SECRET_KEY: ${WEBHOOK_SECRET_KEY:-}
+      WEBHOOK_ALLOW_HOSTS: ${WEBHOOK_ALLOW_HOSTS:-}
+      HELIX_URL: ${HELIX_URL:-}
+      HELIX_FALLBACK_URL: ${HELIX_FALLBACK_URL:-}
+      HELIX_MODEL: ${HELIX_MODEL:-}
+      HELIX_TIMEOUT_MS: ${HELIX_TIMEOUT_MS:-}
+      AI_DAILY_QUOTA: ${AI_DAILY_QUOTA:-}
+      JOTBURY_GUESTS: ${JOTBURY_GUESTS:-}
+      JOTBURY_GUEST_CAP: ${JOTBURY_GUEST_CAP:-}
+      COLLAB_ENABLED: ${COLLAB_ENABLED:-}
+      IMAGE_QUOTA_BYTES: ${IMAGE_QUOTA_BYTES:-}
+      WORKSPACE_STORAGE_QUOTA_BYTES: ${WORKSPACE_STORAGE_QUOTA_BYTES:-}
+      FILE_MAX_BYTES: ${FILE_MAX_BYTES:-}
+      AUDIO_MAX_BYTES: ${AUDIO_MAX_BYTES:-}
+      VIDEO_MAX_BYTES: ${VIDEO_MAX_BYTES:-}
+      EXPORT_MAX_PAGES: ${EXPORT_MAX_PAGES:-}
+      EXPORT_MAX_BYTES: ${EXPORT_MAX_BYTES:-}
+      LINK_PREVIEW_CACHE_MAX_BYTES: ${LINK_PREVIEW_CACHE_MAX_BYTES:-}
+      LINK_PREVIEW_WS_IMAGES_PER_DAY: ${LINK_PREVIEW_WS_IMAGES_PER_DAY:-}
+      LOG_LEVEL: ${LOG_LEVEL:-}
+    volumes:
+      - images:/data/images
+      - files:/data/files
+      - import:/data/import
+    networks: [db, web]
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    logging: *logging
+
+  # Optional upkeep, run by hand (README). Not started by "docker compose up".
+  maintenance:
+    image: jotbury:local
+    pull_policy: never
+    profiles: [tools]
+    restart: "no"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    entrypoint: ["node", "/app/apps/api/scripts/ops-jobs-cli.ts"]
+    environment:
+      JOTBURY_MAINTENANCE: "1"
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?run ./install.sh first}
+    networks: [db]
+    healthcheck:
+      disable: true
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    logging: *logging
+
+networks:
+  db:
+    internal: true
+  web:
+
+volumes:
+  pgdata:
+  images:
+  files:
+  import:

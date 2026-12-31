@@ -1,0 +1,413 @@
+:root {
+  /* Code block surface and syntax colours (always a dark editor-style surface, in both themes). */
+  --edit1-c1: #1e1e1e;
+  --edit1-c2: #27272a;
+  --edit1-c3: rgba(255, 255, 255, 0.08);
+  --edit1-c4: #d4d4d8;
+  --edit1-c5: rgba(255, 255, 255, 0.14);
+  --edit1-c6: #f4f4f5;
+  --edit1-c7: rgba(255, 255, 255, 0.06);
+  --edit1-c8: #e4e4e7;
+  --edit1-c9: #6a9955;
+  --edit1-c10: #c586c0;
+  --edit1-c11: #ce9178;
+  --edit1-c12: #b5cea8;
+  --edit1-c13: #dcdcaa;
+  --edit1-c14: #4ec9b0;
+  --edit1-c15: #569cd6;
+}
+
+/* Floating selection toolbar & inline formatting popovers */
+.edit1-bubble {
+  position: fixed;
+  z-index: 90;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 4px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  box-shadow: var(--shadow-popup);
+  font-family: var(--font-ui);
+  font-size: 13px;
+  user-select: none;
+  width: max-content;
+  max-width: calc(100vw - 16px);
+  flex-wrap: wrap;
+}
+
+.edit1-bubble-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  height: 28px;
+  min-width: 28px;
+  padding: 0 7px;
+  border: none;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--fg);
+  font-family: var(--font-ui);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.edit1-bubble-btn:hover {
+  background: var(--panel);
+}
+
+.edit1-bubble-btn.active {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.edit1-bubble-btn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.edit1-bubble-sep {
+  width: 1px;
+  height: 18px;
+  background: var(--border);
+  margin: 0 3px;
+  flex: none;
+}
+
+.edit1-anchor-wrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+
+.edit1-popover {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  z-index: 95;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  box-shadow: var(--shadow-popup);
+  padding: 6px;
+  font-family: var(--font-ui);
+  font-size: 13px;
+  color: var(--fg);
+}
+
+.edit1-turninto-menu {
+  min-width: 180px;
+  max-height: 320px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.edit1-turninto-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  text-align: left;
+  padding: 6px 8px;
+  border: none;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--fg);
+  font-size: 13px;
+}
+
+.edit1-turninto-item:hover {
+  background: var(--panel);
+}
+
+.edit1-turninto-item.active {
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-weight: 500;
+}
+
+.edit1-color-popover {
+  width: 224px;
+  padding: 10px;
+}
+
+.edit1-color-section-label {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  margin: 0 0 6px;
+}
+
+.edit1-color-section-label + .edit1-color-grid {
+  margin-bottom: 10px;
+}
+
+.edit1-color-grid {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 6px;
+}
+
+.edit1-swatch {
+  width: 34px;
+  height: 28px;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 13px;
+  font-weight: 600;
+  /* no background here: the .wc-bg-* classes (colors.css) colour the highlight swatches */
+}
+
+.edit1-swatch:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.edit1-color-sample {
+  padding: 0 4px;
+  border-radius: 3px;
+}
+
+.edit1-swatch:hover {
+  border-color: var(--fg);
+}
+
+.edit1-swatch.active {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.edit1-link-popover {
+  width: 300px;
+  padding: 10px;
+}
+
+.edit1-link-form {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.edit1-link-input {
+  width: 100%;
+  padding: 6px 9px;
+  margin-bottom: 0;
+  font-size: 13px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  color: var(--fg);
+  background: var(--bg);
+}
+
+.edit1-link-error {
+  color: var(--danger);
+  font-size: 12px;
+  margin: 0;
+}
+
+.edit1-link-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.edit1-link-primary {
+  border: none;
+  background: var(--accent);
+  color: var(--white-fg);
+  border-radius: 6px;
+  padding: 5px 10px;
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.edit1-link-primary:hover {
+  background: var(--accent);
+  opacity: 0.9;
+}
+
+.edit1-link-secondary {
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--fg);
+  border-radius: 6px;
+  padding: 4px 9px;
+  font-size: 12px;
+}
+
+.edit1-link-secondary:hover {
+  background: var(--panel);
+}
+
+.edit1-link-card {
+  position: fixed;
+  z-index: 92;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 8px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  box-shadow: var(--shadow-popup);
+  font-family: var(--font-ui);
+  font-size: 12px;
+  max-width: 360px;
+}
+
+.edit1-link-card-url {
+  color: var(--muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 170px;
+}
+
+/* Links & highlights inside the editor */
+.tiptap a {
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+
+.tiptap mark {
+  border-radius: 3px;
+  padding: 1px 2px;
+  color: inherit;
+}
+
+/* Placeholder */
+.tiptap p.is-empty::before,
+.tiptap h1.is-empty::before,
+.tiptap h2.is-empty::before,
+.tiptap h3.is-empty::before,
+.tiptap h4.is-empty::before {
+  content: attr(data-placeholder);
+  float: left;
+  color: var(--muted);
+  opacity: 0.65;
+  pointer-events: none;
+  height: 0;
+}
+
+/* Code block with language dropdown + copy button */
+.edit1-codeblock {
+  position: relative;
+  margin: 0.5em 0;
+  border-radius: 8px;
+  overflow: hidden;
+  background: var(--edit1-c1);
+}
+
+.edit1-codeblock-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 10px;
+  background: var(--edit1-c2);
+  border-bottom: 1px solid var(--edit1-c3);
+  font-family: var(--font-ui);
+}
+
+.edit1-codeblock-lang {
+  background: transparent;
+  color: var(--edit1-c4);
+  border: 1px solid var(--edit1-c5);
+  border-radius: 5px;
+  padding: 2px 6px;
+  font-size: 12px;
+  font-family: var(--font-ui);
+  cursor: pointer;
+}
+
+.edit1-codeblock-lang option {
+  background: var(--edit1-c1);
+  color: var(--edit1-c6);
+}
+
+.edit1-codeblock-copy {
+  border: 1px solid var(--edit1-c5);
+  background: var(--edit1-c7);
+  color: var(--edit1-c8);
+  border-radius: 5px;
+  padding: 2px 8px;
+  font-size: 12px;
+  font-family: var(--font-ui);
+}
+
+.edit1-codeblock-copy:hover {
+  background: var(--edit1-c5);
+}
+
+.edit1-codeblock-lang:focus-visible,
+.edit1-codeblock-copy:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.tiptap .edit1-codeblock pre {
+  margin: 0;
+  border-radius: 0;
+}
+
+/* Lowlight / highlight.js dark syntax tokens */
+.tiptap .hljs-comment,
+.tiptap .hljs-quote {
+  color: var(--edit1-c9);
+  font-style: italic;
+}
+
+.tiptap .hljs-keyword,
+.tiptap .hljs-selector-tag,
+.tiptap .hljs-subst {
+  color: var(--edit1-c10);
+}
+
+.tiptap .hljs-string,
+.tiptap .hljs-doctag,
+.tiptap .hljs-regexp {
+  color: var(--edit1-c11);
+}
+
+.tiptap .hljs-number,
+.tiptap .hljs-literal,
+.tiptap .hljs-variable,
+.tiptap .hljs-template-variable,
+.tiptap .hljs-attr {
+  color: var(--edit1-c12);
+}
+
+.tiptap .hljs-title,
+.tiptap .hljs-section,
+.tiptap .hljs-selector-id {
+  color: var(--edit1-c13);
+}
+
+.tiptap .hljs-type,
+.tiptap .hljs-class .hljs-title,
+.tiptap .hljs-built_in {
+  color: var(--edit1-c14);
+}
+
+.tiptap .hljs-tag,
+.tiptap .hljs-name {
+  color: var(--edit1-c15);
+}
+
+/* Integration: the legacy empty-page hint in styles.css wins on specificity; the Placeholder extension text must show. */
+.editor-body.is-empty .ProseMirror.tiptap p.is-empty:first-child::before {
+  content: attr(data-placeholder);
+}

@@ -1,0 +1,269 @@
+:root {
+  /* ph colours (kept out of rules so the theme linter and dark mode stay clean). */
+  --ph-c1: #667eea;
+  --ph-c2: #764ba2;
+  --ph-c3: #f093fb;
+  --ph-c4: #f5576c;
+  --ph-c5: #4facfe;
+  --ph-c6: #00f2fe;
+  --ph-c7: #43e97b;
+  --ph-c8: #38f9d7;
+  --ph-c9: #fa709a;
+  --ph-c10: #fee140;
+  --ph-c11: #30cfd0;
+  --ph-c12: #330867;
+  --ph-c13: #a8edea;
+  --ph-c14: #fed6e3;
+  --ph-c15: #ff9a9e;
+  --ph-c16: #fecfef;
+  --ph-c17: #2c3e50;
+  --ph-c18: #4ca1af;
+  --ph-c19: #ee9ca7;
+  --ph-c20: #ffdde1;
+  --ph-c21: #0c3483;
+  --ph-c22: #a2b6df;
+  --ph-c23: #232526;
+  --ph-c24: #414345;
+  --ph-c25: rgba(255, 255, 255, 0.7);
+  --ph-c26: rgba(255, 255, 255, 0.45);
+  --ph-c27: rgba(0, 0, 0, 0.35);
+  --ph-c28: #fff;
+  --ph-c29: rgba(0, 0, 0, 0.55);
+  --ph-c30: #2563eb;
+  --ph-c31: #e5e7eb;
+  --ph-c32: #6b7280;
+  --ph-c33: #1f2328;
+  --ph-c34: #f7f8fa;
+  --ph-c35: rgba(0, 0, 0, 0.12);
+  --ph-c36: #eff6ff;
+  --ph-c37: #ccc;
+  --ph-c38: #b91c1c;
+  --ph-c39: #fef2f2;
+  --ph-c40: #fecaca;
+}
+
+/* Stream S3 — page header: cover band, cover picker, options controls.
+   Every colour goes through a CSS variable with a fallback so a theme change
+   in another stream can restyle these without touching this file's layout. */
+
+/* The 12 built-in cover gradients (ids match PAGE_COVER_GRADIENTS in @jotbury/shared). */
+:root {
+  --cover-gradient-1: linear-gradient(135deg, var(--ph-c1) 0%, var(--ph-c2) 100%);
+  --cover-gradient-2: linear-gradient(135deg, var(--ph-c3) 0%, var(--ph-c4) 100%);
+  --cover-gradient-3: linear-gradient(135deg, var(--ph-c5) 0%, var(--ph-c6) 100%);
+  --cover-gradient-4: linear-gradient(135deg, var(--ph-c7) 0%, var(--ph-c8) 100%);
+  --cover-gradient-5: linear-gradient(135deg, var(--ph-c9) 0%, var(--ph-c10) 100%);
+  --cover-gradient-6: linear-gradient(135deg, var(--ph-c11) 0%, var(--ph-c12) 100%);
+  --cover-gradient-7: linear-gradient(135deg, var(--ph-c13) 0%, var(--ph-c14) 100%);
+  --cover-gradient-8: linear-gradient(135deg, var(--ph-c15) 0%, var(--ph-c16) 100%);
+  --cover-gradient-9: linear-gradient(135deg, var(--ph-c17) 0%, var(--ph-c18) 100%);
+  --cover-gradient-10: linear-gradient(135deg, var(--ph-c19) 0%, var(--ph-c20) 100%);
+  --cover-gradient-11: linear-gradient(135deg, var(--ph-c21) 0%, var(--ph-c22) 100%);
+  --cover-gradient-12: linear-gradient(135deg, var(--ph-c23) 0%, var(--ph-c24) 100%);
+}
+
+.page-header-root {
+  display: flex;
+  flex-direction: column;
+  position: relative;
+}
+
+/* --- Cover band ----------------------------------------------------------- */
+
+.page-cover {
+  height: 200px;
+  width: 100%;
+  flex: none;
+  background-image: var(--cover-gradient, none);
+  background-size: cover;
+  background-position: 50% 50%;
+  position: relative;
+}
+
+.page-cover.repositioning {
+  cursor: ns-resize;
+  outline: 2px dashed var(--ph-c25);
+  outline-offset: -4px;
+  background-position: 50% var(--cover-pos, 50%);
+}
+
+.page-cover-actions {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  display: none;
+  gap: 6px;
+}
+
+.page-cover:hover .page-cover-actions,
+.page-cover:focus-within .page-cover-actions {
+  display: flex;
+}
+
+.page-cover-btn {
+  border: 1px solid var(--ph-c26);
+  background: var(--ph-c27);
+  color: var(--ph-c28);
+  border-radius: 6px;
+  padding: 4px 10px;
+  font-size: 12.5px;
+  backdrop-filter: blur(4px);
+}
+
+.page-cover-btn:hover {
+  background: var(--ph-c29);
+}
+
+.page-cover-btn:focus-visible {
+  outline: 2px solid var(--accent, var(--ph-c30));
+  outline-offset: 1px;
+}
+
+/* --- Controls row (options menu trigger) ---------------------------------- */
+
+.page-header-controls {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 8px;
+  max-width: 720px;
+  width: 100%;
+  margin: 0 auto;
+  padding: 2px 24px;
+}
+
+.page-locked-note {
+  color: var(--muted, var(--ph-c32));
+  font-size: 12.5px;
+}
+
+.page-options-trigger {
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--muted, var(--ph-c32));
+  border-radius: 6px;
+  padding: 2px 8px;
+  font-size: 16px;
+  line-height: 1.2;
+}
+
+.page-options-trigger:hover {
+  background: var(--panel, var(--ph-c34));
+  border-color: var(--border, var(--ph-c31));
+  color: var(--fg, var(--ph-c33));
+}
+
+.page-options-trigger:focus-visible {
+  outline: 2px solid var(--accent, var(--ph-c30));
+  outline-offset: 1px;
+}
+
+/* --- Cover picker popover -------------------------------------------------- */
+
+.cover-picker {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 40;
+  width: 360px;
+  max-width: calc(100vw - 48px);
+  background: var(--bg, var(--ph-c28));
+  border: 1px solid var(--border, var(--ph-c31));
+  border-radius: 10px;
+  box-shadow: var(--shadow-popup, 0 12px 40px var(--ph-c35));
+  padding: 10px;
+}
+
+.cover-picker-tabs {
+  display: flex;
+  gap: 4px;
+  margin-bottom: 10px;
+}
+
+.cover-picker-tabs button {
+  flex: 1;
+  border: 1px solid var(--border, var(--ph-c31));
+  background: var(--bg, var(--ph-c28));
+  color: var(--fg, var(--ph-c33));
+  border-radius: 6px;
+  padding: 5px 8px;
+  font-size: 13px;
+}
+
+.cover-picker-tabs button.active {
+  background: var(--accent-soft, var(--ph-c36));
+  border-color: var(--accent, var(--ph-c30));
+  color: var(--accent, var(--ph-c30));
+}
+
+.cover-picker-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+}
+
+.cover-swatch {
+  height: 40px;
+  border-radius: 8px;
+  border: 2px solid transparent;
+  background-image: var(--cover-gradient, var(--ph-c37));
+  padding: 0;
+}
+
+.cover-swatch:hover {
+  transform: scale(1.04);
+}
+
+.cover-swatch.active {
+  border-color: var(--accent, var(--ph-c30));
+}
+
+.cover-swatch:focus-visible {
+  outline: 2px solid var(--accent, var(--ph-c30));
+  outline-offset: 1px;
+}
+
+.cover-picker-upload {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  align-items: flex-start;
+}
+
+.page-header-error {
+  max-width: 720px;
+  margin: 4px auto 0;
+  padding: 6px 24px;
+  color: var(--danger, var(--ph-c38));
+  background: var(--danger-soft, var(--ph-c39));
+  border: 1px solid var(--danger-border, var(--ph-c40));
+  border-radius: 6px;
+  font-size: 13px;
+}
+
+/* --- Display settings applied to the editor container ---------------------- */
+
+/* Small text: one step down in the editor body. */
+.page-workspace-main[data-small-text] .tiptap {
+  font-size: 12.5px;
+}
+
+/* Font choices: default keeps the existing content face. */
+.page-workspace-main[data-font='serif'] .tiptap,
+.page-workspace-main[data-font='serif'] .tiptap * {
+  font-family: Georgia, 'Times New Roman', 'Noto Serif', serif;
+}
+
+.page-workspace-main[data-font='mono'] .tiptap,
+.page-workspace-main[data-font='mono'] .tiptap * {
+  font-family: var(--font-content, ui-monospace, SFMono-Regular, Menlo, monospace);
+}
+
+/* Keep the title readable in any of the three faces. */
+.page-workspace-main[data-font='serif'] .page-title-input {
+  font-family: Georgia, 'Times New Roman', 'Noto Serif', serif;
+}
+.page-workspace-main[data-font='mono'] .page-title-input {
+  font-family: var(--font-content, ui-monospace, SFMono-Regular, Menlo, monospace);
+}

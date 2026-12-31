@@ -1,0 +1,29 @@
+.db-inline-db-node {
+  margin: 4px 0;
+  outline: none;
+}
+
+.db-inline-db-surface {
+  display: flex;
+  flex-direction: column;
+  font-family: var(--font-ui);
+}
+
+.db-inline-db-surface .db-view-body {
+  max-height: 480px;
+  overflow: auto;
+}
+
+.db-inline-view-sub {
+  color: var(--muted);
+  font-weight: 400;
+}
+
+.db-inline-view-muted {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  color: var(--muted);
+  font-size: 13px;
+}

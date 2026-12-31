@@ -1,0 +1,833 @@
+// Jotbury — core data model (P0). PostgreSQL.
+// The full model (databases, views, rows, comments, files, search) is added in
+// later phases; this is the P0 slice: accounts, workspaces, tenancy, pages, blocks.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  owner
+  admin
+  editor
+  commenter
+  viewer
+}
+
+model User {
+  id                 String    @id @default(uuid())
+  email              String    @unique
+  passwordHash       String    @map("password_hash")
+  name               String
+  avatarUrl          String?   @map("avatar_url")
+  // Forced-reset flag: set true on provisioned accounts (the one-time admin) so the first login
+  // must change the default credential. Cleared by /auth/change-password.
+  mustChangePassword Boolean   @default(false) @map("must_change_password")
+  disabledAt         DateTime? @map("disabled_at")
+  createdAt          DateTime  @default(now()) @map("created_at")
+  // Incremented by every password change or reset. Access tokens carry the value they were issued at (`cv`), and
+  // requireAuth rejects a token whose value is stale, so a change ends every live access token at once.
+  credentialVersion  Int       @default(0) @map("credential_version")
+
+  memberships             WorkspaceMember[]
+  pagePermissions         PagePermission[]
+  refreshTokens           RefreshToken[]
+  passwordResetTokens     PasswordResetToken[]
+  signinLockout           SigninLockout?
+  teamspaceMemberships    TeamspaceMember[]
+  pageFavorites           PageFavorite[]
+  pageVisits              PageVisit[]
+  notificationPreferences NotificationPreference[]
+  aiUsages                AiUsage[]
+  guestOf                 WorkspaceGuest[]
+
+  @@map("users")
+}
+
+model Workspace {
+  id        String   @id @default(uuid())
+  name      String
+  icon      String? // Stream S3: emoji icon, max 8 chars (workspaces_icon_length_check)
+  slug      String   @unique
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at")
+
+  members         WorkspaceMember[]
+  pages           Page[]
+  invites         Invite[]
+  teamspaces      Teamspace[]
+  webhooks        Webhook[]
+  connections     Connection[]
+  pageSuggestions PageSuggestion[]
+  pageFavorites   PageFavorite[]
+  pageVisits      PageVisit[]
+  pagePermissions PagePermission[]
+  guests          WorkspaceGuest[]
+
+  @@map("workspaces")
+}
+
+model WorkspaceMember {
+  workspaceId String   @map("workspace_id")
+  userId      String   @map("user_id")
+  role        Role     @default(editor)
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([workspaceId, userId])
+  @@index([userId])
+  @@map("workspace_members")
+}
+
+model Invite {
+  id          String    @id @default(uuid())
+  workspaceId String    @map("workspace_id")
+  email       String
+  name        String?
+  role        Role      @default(editor)
+  kind        String    @default("workspace")
+  token       String    @unique
+  expiresAt   DateTime  @map("expires_at")
+  createdBy   String    @map("created_by")
+  createdAt   DateTime  @default(now()) @map("created_at")
+  acceptedAt  DateTime? @map("accepted_at")
+  // Gap 9 (2026-12-18): the invitee declined it; a declined invite is dead like an expired one.
+  declinedAt  DateTime? @map("declined_at")
+  // Guests (2026-11-27): a guest invite is bound to one page and one role.
+  pageId      String?   @map("page_id")
+  pageRole    String?   @map("page_role")
+
+  workspace     Workspace      @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  page          Page?          @relation(fields: [pageId], references: [id], onDelete: Cascade)
+  notifications Notification[]
+
+  @@index([pageId])
+  @@map("invites")
+}
+
+// Guests (2026-11-27, behind JOTBURY_GUESTS): a non-member holding grants on pages of this workspace.
+// Never a workspace_members row, so every membership check keeps failing closed for them.
+model WorkspaceGuest {
+  workspaceId String   @map("workspace_id")
+  userId      String   @map("user_id")
+  invitedBy   String?  @map("invited_by")
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([workspaceId, userId])
+  @@index([userId])
+  @@map("workspace_guests")
+}
+
+model RefreshToken {
+  id        String    @id @default(uuid())
+  userId    String    @map("user_id")
+  tokenHash String    @unique @map("token_hash")
+  expiresAt DateTime  @map("expires_at")
+  revokedAt DateTime? @map("revoked_at")
+  // Pen test 2026-11-30 L3: the refresh-token family (session) this row belongs to. Nullable: rows issued before
+  // the change have none. The partial index on (session_id) WHERE revoked_at IS NULL is raw-only (Prisma cannot
+  // express WHERE); see migrations 20261130120100_refresh_token_session_idx.
+  sessionId String? @map("session_id") @db.Uuid
+  // The row of the token that a renewal gave out for this one, while the same renewal may still be repeated
+  // (auth/service.ts refresh). Null once it was, and when a server without this column has spent the token.
+  successorId String? @map("successor_id")
+  createdAt DateTime  @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("refresh_tokens")
+}
+
+model PasswordResetToken {
+  id        String    @id @default(uuid())
+  userId    String    @map("user_id")
+  tokenHash String    @unique @map("token_hash")
+  expiresAt DateTime  @map("expires_at")
+  usedAt    DateTime? @map("used_at")
+  createdAt DateTime  @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+  @@index([expiresAt])
+  @@index([usedAt])
+  @@map("password_reset_tokens")
+}
+
+model SigninLockout {
+  userId          String    @id @map("user_id")
+  failures        Int       @default(0)
+  windowStartedAt DateTime  @map("window_started_at")
+  lockedUntil     DateTime? @map("locked_until")
+  updatedAt       DateTime  @default(now()) @map("updated_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("signin_lockouts")
+}
+
+model Page {
+  id            String    @id @default(uuid())
+  workspaceId   String    @map("workspace_id")
+  parentId      String?   @map("parent_id")
+  teamspaceId   String?   @map("teamspace_id")
+  visibility    String    @default("workspace")
+  databaseId    String?   @map("database_id")
+  title         String    @default("")
+  searchText    String    @default("") @map("search_text")
+  icon          String?
+  cover         String?
+  // Stream S3: per-page display settings + lock (see migration 20261121030000).
+  fullWidth     Boolean   @default(false) @map("full_width")
+  smallText     Boolean   @default(false) @map("small_text")
+  font          String    @default("default")
+  locked        Boolean   @default(false)
+  coverPosition Int       @default(50) @map("cover_position")
+  position      String    @default("V")
+  isArchived    Boolean   @default(false) @map("is_archived")
+  createdBy     String?   @map("created_by")
+  createdAt     DateTime  @default(now()) @map("created_at")
+  updatedBy     String?   @map("updated_by")
+  updatedAt     DateTime  @default(now()) @updatedAt @map("updated_at")
+  // Bumped by one, at commit, for every page a transaction touched (stamp_touched_pages): the row version the public
+  // API compares for expectedVersion. Strictly increasing, whatever the clock does.
+  rowVersion    Int       @default(0) @map("row_version")
+  deletedAt     DateTime? @map("deleted_at") @db.Timestamptz(6)
+  deletedBy     String?   @map("deleted_by")
+
+  workspace      Workspace          @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  teamspace      Teamspace?         @relation(fields: [teamspaceId], references: [id], onDelete: SetNull)
+  database       Database?          @relation("DatabaseRows", fields: [databaseId], references: [id], onDelete: Cascade)
+  hostedDatabase Database?          @relation("DatabaseHostPage")
+  blocks         Block[]
+  shares         PageShare[]
+  permissions    PagePermission[]
+  images         Image[]
+  files          File[]
+  versions       PageVersion[]
+  rowValues      DatabaseRowValue[]
+  favorites      PageFavorite[]
+  visits         PageVisit[]
+  suggestions    PageSuggestion[]
+  ydoc           PageYdoc?
+  guestInvites   Invite[]
+
+  @@index([workspaceId, parentId])
+  @@index([workspaceId, deletedAt])
+  @@index([workspaceId, teamspaceId])
+  @@index([workspaceId, visibility, createdBy])
+  @@index([databaseId, position])
+  @@map("pages")
+}
+
+model Block {
+  id          String    @id @default(uuid())
+  pageId      String    @map("page_id")
+  workspaceId String    @map("workspace_id")
+  parentId    String?   @map("parent_id")
+  position    String    @default("V")
+  type        String
+  content     String?
+  props       Json      @default("{}")
+  version     Int       @default(1)
+  createdBy   String?   @map("created_by")
+  createdAt   DateTime  @default(now()) @map("created_at")
+  updatedBy   String?   @map("updated_by")
+  updatedAt   DateTime  @default(now()) @updatedAt @map("updated_at")
+  deletedAt   DateTime? @map("deleted_at")
+
+  page Page @relation(fields: [pageId], references: [id], onDelete: Cascade)
+
+  @@index([pageId, parentId])
+  @@map("blocks")
+}
+
+// Page images (v1). The file lives on local disk at $IMAGE_DIR/<id>.<ext>
+// (the id doubles as the random filename — user-supplied names are never used,
+// so there is no path traversal). Documents reference images by id ONLY
+// (no URL), so an image can never be an arbitrary or data: URI.
+model Image {
+  id          String   @id @default(uuid())
+  workspaceId String   @map("workspace_id")
+  pageId      String   @map("page_id")
+  mime        String
+  ext         String
+  sizeBytes   Int      @map("size_bytes")
+  sha256      String
+  createdBy   String   @map("created_by")
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  page Page @relation(fields: [pageId], references: [id], onDelete: Cascade)
+
+  @@index([workspaceId])
+  @@index([pageId])
+  @@map("images")
+}
+
+// Public page sharing (Notion-style). One active share per page, gated by a
+// high-entropy random token. `permission` is "view" (default) or "edit". The
+// public endpoint reads/writes ONLY through the SECURITY DEFINER functions in
+// rls.sql, which are scoped to this single page and executable only by the app
+// role — so a valid token can never reach any other page, workspace, or user.
+model PageShare {
+  id            String    @id @default(uuid())
+  pageId        String    @unique @map("page_id")
+  token         String    @unique
+  permission    String    @default("view")
+  // Optional expiry: an expired link behaves exactly like a revoked one (404 on the
+  // anonymous endpoints). Null = never expires (existing behaviour).
+  expiresAt     DateTime? @map("expires_at")
+  // Opt-in: allow search engines to index the shared page. Default false = noindex.
+  allowIndexing Boolean   @default(false) @map("allow_indexing")
+  createdBy     String    @map("created_by")
+  createdAt     DateTime  @default(now()) @map("created_at")
+
+  page Page @relation(fields: [pageId], references: [id], onDelete: Cascade)
+
+  @@map("page_shares")
+}
+
+// Per-page grants for EXISTING workspace members (backlog 6). A grant lets a member
+// reach a restricted (private/teamspace) page, or be limited/raised on one page, but
+// never exceeds their workspace role: effective access = min(grant role, workspace
+// role). A viewer with an 'editor' grant can still only read. Grants for non-members
+// are rejected by the API (400) and by the page_permissions RLS WITH CHECK.
+model PagePermission {
+  id          String   @id @default(uuid())
+  workspaceId String   @map("workspace_id")
+  pageId      String   @map("page_id")
+  userId      String   @map("user_id")
+  role        String // viewer | commenter | editor
+  createdBy   String?  @map("created_by")
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  page      Page      @relation(fields: [pageId], references: [id], onDelete: Cascade)
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@unique([pageId, userId])
+  @@index([userId])
+  @@map("page_permissions")
+}
+
+// Append-only audit log for auth and workspace security events.
+// Relation-free so deleted users/workspaces never cascade-delete audit history.
+model AuditLog {
+  id          String   @id @default(uuid())
+  workspaceId String?  @map("workspace_id")
+  actorUserId String?  @map("actor_user_id")
+  actorKind   String   @default("user") @map("actor_kind") // user | connection | system
+  action      String
+  targetType  String?  @map("target_type")
+  targetId    String?  @map("target_id")
+  ip          String?
+  requestId   String?  @map("request_id")
+  meta        Json     @default("{}")
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  @@index([workspaceId, createdAt])
+  @@index([actorUserId, createdAt])
+  @@map("audit_log")
+}
+
+// Outbound email audit & rate-limit log. Stores NO full email address, subject,
+// or body — only the recipient domain and a truncated SHA-256 hash of the
+// lowercased address. RLS is enabled with no app-role policy; the app accesses
+// it exclusively through the SECURITY DEFINER functions in the migration.
+model EmailOutbox {
+  id          String   @id @default(uuid())
+  workspaceId String?  @map("workspace_id")
+  template    String
+  toDomain    String   @map("to_domain")
+  toHash      String   @map("to_hash")
+  status      String
+  reason      String?
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  @@index([toHash, createdAt])
+  @@index([workspaceId, createdAt])
+  @@map("email_outbox")
+}
+
+// Page version snapshots (append-only for the app role except rapid-edit coalescing
+// through the SECURITY DEFINER merge_page_version function).
+model PageVersion {
+  id           String    @id @default(uuid())
+  workspaceId  String    @map("workspace_id")
+  pageId       String    @map("page_id")
+  authorUserId String?   @map("author_user_id")
+  authorKind   String    @default("user") @map("author_kind")
+  reason       String
+  title        String?
+  icon         String?
+  content      Json?
+  contentHash  String?   @map("content_hash")
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  mergedAt     DateTime? @map("merged_at") @db.Timestamptz(6)
+
+  page Page @relation(fields: [pageId], references: [id], onDelete: Cascade)
+
+  @@index([pageId, createdAt(sort: Desc)])
+  @@index([createdAt])
+  @@map("page_versions")
+}
+
+// Scoped personal API tokens for integrations (n8n, scripts, agents).
+// Only the SHA-256 hash is stored; the plaintext secret is shown once on creation.
+model ApiToken {
+  id          String    @id @default(uuid())
+  workspaceId String    @map("workspace_id")
+  createdBy   String    @map("created_by")
+  name        String
+  prefix      String
+  tokenHash   String    @unique @map("token_hash")
+  scopes      String[]
+  expiresAt   DateTime? @map("expires_at") @db.Timestamptz(6)
+  lastUsedAt  DateTime? @map("last_used_at") @db.Timestamptz(6)
+  revokedAt   DateTime? @map("revoked_at") @db.Timestamptz(6)
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  connection Connection?
+
+  @@index([workspaceId, createdBy])
+  @@map("api_tokens")
+}
+
+// Named team spaces within a workspace. Pages in a teamspace are visible only
+// to teamspace members; legacy workspace pages (teamspaceId = null, visibility = 'workspace')
+// remain visible to all workspace members.
+model Teamspace {
+  id          String   @id @default(uuid())
+  workspaceId String   @map("workspace_id")
+  name        String
+  icon        String?
+  defaultRole String   @default("editor") @map("default_role")
+  isDefault   Boolean  @default(false) @map("is_default")
+  createdBy   String   @map("created_by")
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  workspace Workspace         @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  members   TeamspaceMember[]
+  pages     Page[]
+
+  @@index([workspaceId])
+  @@map("teamspaces")
+}
+
+model TeamspaceMember {
+  teamspaceId String   @map("teamspace_id")
+  userId      String   @map("user_id")
+  role        String   @default("editor")
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  teamspace Teamspace @relation(fields: [teamspaceId], references: [id], onDelete: Cascade)
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([teamspaceId, userId])
+  @@index([userId])
+  @@map("teamspace_members")
+}
+
+model Database {
+  id          String   @id @default(uuid())
+  workspaceId String   @map("workspace_id")
+  pageId      String   @unique @map("page_id")
+  name        String
+  icon        String?
+  description String?
+  createdBy   String   @map("created_by")
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @default(now()) @updatedAt @map("updated_at")
+
+  page       Page               @relation("DatabaseHostPage", fields: [pageId], references: [id], onDelete: Cascade)
+  rows       Page[]             @relation("DatabaseRows")
+  properties DatabaseProperty[]
+  views      DatabaseView[]
+  counter    DatabaseCounter?
+
+  @@index([workspaceId])
+  @@map("databases")
+}
+
+model DatabaseProperty {
+  id          String   @id @default(uuid())
+  databaseId  String   @map("database_id")
+  workspaceId String   @map("workspace_id")
+  name        String
+  type        String
+  config      Json     @default("{}")
+  position    String   @default("V")
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  database  Database           @relation(fields: [databaseId], references: [id], onDelete: Cascade)
+  rowValues DatabaseRowValue[]
+
+  @@unique([databaseId, name])
+  @@index([databaseId, position])
+  @@index([workspaceId])
+  @@map("database_properties")
+}
+
+model DatabaseRowValue {
+  pageId      String   @map("page_id")
+  propertyId  String   @map("property_id")
+  workspaceId String   @map("workspace_id")
+  value       Json
+  updatedAt   DateTime @default(now()) @updatedAt @map("updated_at")
+
+  page     Page             @relation(fields: [pageId], references: [id], onDelete: Cascade)
+  property DatabaseProperty @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+
+  @@id([pageId, propertyId])
+  @@index([propertyId])
+  @@index([workspaceId])
+  @@map("database_row_values")
+}
+
+// Per-database monotonic counter for autonumber properties (Stream S6).
+// Allocated atomically inside the row-insert transaction; values are never reused.
+model DatabaseCounter {
+  databaseId  String @id @map("database_id")
+  workspaceId String @map("workspace_id")
+  lastValue   BigInt @default(0) @map("last_value")
+
+  database Database @relation(fields: [databaseId], references: [id], onDelete: Cascade)
+
+  @@index([workspaceId])
+  @@map("database_counters")
+}
+
+// Per-(workspace, key) 24h idempotency cache for CSV import (Stream S6-fix).
+model ImportIdempotencyKey {
+  workspaceId String   @map("workspace_id")
+  key         String
+  requestHash String   @map("request_hash")
+  result      Json
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@id([workspaceId, key])
+  @@index([createdAt])
+  @@map("import_idempotency_keys")
+}
+
+model IdempotencyKey {
+  key       String
+  userId    String   @map("user_id")
+  route     String
+  response  Json
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@id([key, userId, route])
+  @@index([createdAt])
+  @@map("idempotency_keys")
+}
+
+// Page/block comment threads (one level of replies, soft-deleted to preserve thread shape).
+model Comment {
+  id          String    @id @default(uuid())
+  workspaceId String    @map("workspace_id")
+  pageId      String    @map("page_id")
+  blockId     String?   @map("block_id")
+  anchorQuote String?   @map("anchor_quote")
+  parentId    String?   @map("parent_id")
+  authorId    String    @map("author_id")
+  body        String
+  mentions    String[]  @default([])
+  resolvedAt  DateTime? @map("resolved_at")
+  resolvedBy  String?   @map("resolved_by")
+  createdAt   DateTime  @default(now()) @map("created_at")
+  editedAt    DateTime? @map("edited_at")
+  deletedAt   DateTime? @map("deleted_at")
+
+  @@index([pageId, createdAt])
+  @@index([workspaceId, createdAt])
+  @@map("comments")
+}
+
+// Per-user notifications for @mentions and thread replies.
+model Notification {
+  id          String    @id @default(uuid())
+  workspaceId String    @map("workspace_id")
+  userId      String    @map("user_id")
+  kind        String
+  commentId   String?   @map("comment_id")
+  // NULL only for kind 'invite' (gap 9), which carries inviteId instead.
+  pageId      String?   @map("page_id")
+  actorId     String    @map("actor_id")
+  createdAt   DateTime  @default(now()) @map("created_at")
+  readAt      DateTime? @map("read_at")
+  inviteId    String?   @unique @map("invite_id")
+
+  invite Invite? @relation(fields: [inviteId], references: [id], onDelete: Cascade)
+
+  @@index([userId, readAt, createdAt(sort: Desc)])
+  @@map("notifications")
+}
+
+model DatabaseView {
+  id          String   @id @default(uuid())
+  databaseId  String   @map("database_id")
+  workspaceId String   @map("workspace_id")
+  name        String
+  type        String
+  config      Json     @default("{}")
+  position    String   @default("V")
+  createdBy   String   @map("created_by")
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @default(now()) @updatedAt @map("updated_at")
+
+  database Database @relation(fields: [databaseId], references: [id], onDelete: Cascade)
+
+  @@index([databaseId, position])
+  @@index([workspaceId])
+  @@map("database_views")
+}
+
+// Outbound workspace webhooks (admin+ config; encrypted signing secret).
+model Webhook {
+  id              String   @id @default(uuid())
+  workspaceId     String   @map("workspace_id")
+  url             String
+  secretEncrypted String   @map("secret_encrypted")
+  events          String[] @default([])
+  // Optional database filter for row events (empty = no filter); applied by enqueue_webhook_deliveries in rls.sql.
+  databaseIds     String[] @default([]) @map("database_ids")
+  enabled         Boolean  @default(true)
+  createdBy       String   @map("created_by")
+  // Who last chose the url (set on create, url change and re-enable); NULL = the creator (webhooks from before
+  // 2026-12-19). Read by the teamspace-join trigger in rls.sql (audit run-6).
+  urlSetBy        String?  @map("url_set_by")
+  failureCount    Int      @default(0) @map("failure_count")
+  disabledReason  String?  @map("disabled_reason")
+  createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  workspace  Workspace         @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  deliveries WebhookDelivery[]
+
+  @@index([workspaceId])
+  @@index([workspaceId, enabled])
+  @@map("webhooks")
+}
+
+// Outbound webhook delivery queue and history (admin+ readable; worker claims via SECURITY DEFINER).
+// Partial index webhook_deliveries_processing_lease_idx (status, processing_until) WHERE status = 'processing'
+// is managed in SQL migrations (20261120190000_review_w3_fixes) because Prisma schema does not support partial WHERE indexes.
+model WebhookDelivery {
+  id              String    @id @default(uuid())
+  webhookId       String    @map("webhook_id")
+  workspaceId     String    @map("workspace_id")
+  event           String
+  payload         Json
+  status          String    @default("pending")
+  attempts        Int       @default(0)
+  nextAttemptAt   DateTime  @default(now()) @map("next_attempt_at") @db.Timestamptz(6)
+  processingUntil DateTime? @map("processing_until") @db.Timestamptz(6)
+  claimNonce      String?   @map("claim_nonce")
+  responseStatus  Int?      @map("response_status")
+  lastError       String?   @map("last_error")
+  createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  webhook Webhook @relation(fields: [webhookId], references: [id], onDelete: Cascade)
+
+  @@index([webhookId, createdAt(sort: Desc), id(sort: Desc)])
+  @@index([workspaceId])
+  @@map("webhook_deliveries")
+}
+
+// Per-user favourited pages in a workspace (Stream S18).
+model PageFavorite {
+  userId      String   @map("user_id")
+  pageId      String   @map("page_id")
+  workspaceId String   @map("workspace_id")
+  position    String   @default("V")
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  page      Page      @relation(fields: [pageId], references: [id], onDelete: Cascade)
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@id([userId, pageId])
+  @@index([userId, workspaceId, position])
+  @@index([pageId])
+  @@map("page_favorites")
+}
+
+// Per-user recently visited pages, capped at 50 per user and 90-day retention (Stream S18).
+model PageVisit {
+  userId        String   @map("user_id")
+  pageId        String   @map("page_id")
+  workspaceId   String   @map("workspace_id")
+  lastVisitedAt DateTime @default(now()) @map("last_visited_at") @db.Timestamptz(6)
+
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  page      Page      @relation(fields: [pageId], references: [id], onDelete: Cascade)
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@id([userId, pageId])
+  @@index([userId, workspaceId, lastVisitedAt(sort: Desc)])
+  @@index([userId, lastVisitedAt(sort: Desc)])
+  @@index([lastVisitedAt])
+  @@map("page_visits")
+}
+
+// Workspace connections (n8n, custom, AI agents) with permission levels, page subtree scoping,
+// linked API token, and encrypted inbound HMAC signing secret.
+model Connection {
+  id                     String    @id @default(uuid())
+  workspaceId            String    @map("workspace_id")
+  name                   String
+  kind                   String
+  level                  String
+  scope                  String    @default("workspace")
+  pageIds                String[]  @default([]) @map("page_ids")
+  readsUntrustedContent  Boolean   @default(false) @map("reads_untrusted_content")
+  createdBy              String    @map("created_by")
+  tokenId                String    @unique @map("token_id")
+  signingSecretEncrypted String    @map("signing_secret_encrypted")
+  enabled                Boolean   @default(true)
+  lastUsedAt             DateTime? @map("last_used_at") @db.Timestamptz(6)
+  revokedAt              DateTime? @map("revoked_at") @db.Timestamptz(6)
+  createdAt              DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt              DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  workspace      Workspace                @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  token          ApiToken                 @relation(fields: [tokenId], references: [id], onDelete: Restrict)
+  suggestions    PageSuggestion[]
+  hookDeliveries ConnectionHookDelivery[]
+
+  @@index([workspaceId])
+  @@index([workspaceId, enabled])
+  @@map("connections")
+}
+
+// Proposed page document changes submitted by suggest-level connections or inbound hooks.
+// Accepting applies the sanitised content as a normal editor+ user action with version history.
+model PageSuggestion {
+  id              String    @id @default(uuid())
+  workspaceId     String    @map("workspace_id")
+  pageId          String    @map("page_id")
+  connectionId    String    @map("connection_id")
+  proposedContent Json      @map("proposed_content")
+  summary         String?
+  // What accepting does: "replace" (default), "append" (merge appendedContent into the page) or "create" (add a child page).
+  kind            String    @default("replace")
+  appendedContent Json?     @map("appended_content")
+  newPageTitle    String?   @map("new_page_title")
+  status          String    @default("pending")
+  reviewedBy      String?   @map("reviewed_by")
+  reviewedAt      DateTime? @map("reviewed_at") @db.Timestamptz(6)
+  createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  workspace  Workspace  @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  page       Page       @relation(fields: [pageId], references: [id], onDelete: Cascade)
+  connection Connection @relation(fields: [connectionId], references: [id], onDelete: Cascade)
+
+  @@index([pageId, status, createdAt(sort: Desc)])
+  @@index([workspaceId, createdAt(sort: Desc)])
+  @@index([connectionId, createdAt(sort: Desc)])
+  @@map("page_suggestions")
+}
+
+// Replay-protection log for inbound signed hook deliveries (accessed via SECURITY DEFINER).
+model ConnectionHookDelivery {
+  connectionId String   @map("connection_id")
+  deliveryId   String   @map("delivery_id")
+  receivedAt   DateTime @default(now()) @map("received_at") @db.Timestamptz(6)
+
+  connection Connection @relation(fields: [connectionId], references: [id], onDelete: Cascade)
+
+  @@id([connectionId, deliveryId])
+  @@index([receivedAt])
+  @@map("connection_hook_deliveries")
+}
+
+// Per-user email notification preferences (opt-out: no row means ON).
+model NotificationPreference {
+  userId    String   @map("user_id")
+  kind      String
+  enabled   Boolean
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, kind])
+  @@map("notification_preferences")
+}
+
+// Uploaded media & generic files (Stream S4). Stored on disk under $FILE_DIR/<id>.<ext>.
+model File {
+  id           String   @id @default(uuid())
+  workspaceId  String   @map("workspace_id")
+  pageId       String   @map("page_id")
+  kind         String // 'video' | 'audio' | 'file'
+  originalName String   @map("original_name")
+  mime         String
+  ext          String
+  sizeBytes    Int      @map("size_bytes")
+  sha256       String
+  createdBy    String   @map("created_by")
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  page Page @relation(fields: [pageId], references: [id], onDelete: Cascade)
+
+  @@index([workspaceId])
+  @@index([pageId])
+  @@map("files")
+}
+
+// Cached link-preview metadata (24h TTL, keyed by SHA-256 of normalized URL; Stream S4).
+model LinkPreview {
+  urlHash     String   @id @map("url_hash")
+  url         String
+  title       String
+  description String
+  image       String
+  imageHash   String?  @map("image_hash")
+  imageExt    String?  @map("image_ext")
+  siteName    String   @map("site_name")
+  favicon     String
+  fetchedAt   DateTime @default(now()) @map("fetched_at") @db.Timestamptz(6)
+  expiresAt   DateTime @map("expires_at") @db.Timestamptz(6)
+
+  @@index([expiresAt])
+  @@map("link_previews")
+}
+
+// Per-user daily AI request quota tracking (Stream S9).
+model AiUsage {
+  userId    String   @map("user_id")
+  day       DateTime @db.Date
+  count     Int      @default(0)
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, day])
+  @@index([day])
+  @@map("ai_usage")
+}
+
+// Live Yjs CRDT state for real-time page collaboration (Stream S8).
+// Accessed exclusively through SECURITY DEFINER functions in prisma/rls.sql.
+model PageYdoc {
+  pageId          String   @id @map("page_id")
+  state           Bytes
+  stateVector     Bytes?   @map("state_vector")
+  docBlockVersion Int      @map("doc_block_version")
+  byteSize        Int      @map("byte_size")
+  updatedAt       DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  page Page @relation(fields: [pageId], references: [id], onDelete: Cascade)
+
+  @@map("page_ydocs")
+}

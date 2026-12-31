@@ -1,0 +1,475 @@
+/* Share popover (2026-11-20). Colours, fonts and shadows come only from the
+:root custom properties in styles.css; radii match the existing design
+(12 px popups, 8 px fields, 6 px controls, 9999 px pills). */
+
+.sp-popover {
+  position: fixed;
+  z-index: 40;
+  background: var(--bg);
+  color: var(--fg);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  box-shadow: var(--shadow-popup);
+  font-family: var(--font-ui);
+  padding: 10px 14px 14px;
+}
+
+.sp-tabs {
+  display: flex;
+  gap: 4px;
+  border-bottom: 1px solid var(--border);
+  margin: 0 0 12px;
+}
+
+.sp-tab {
+  appearance: none;
+  border: none;
+  background: none;
+  font: inherit;
+  font-size: 13px;
+  color: var(--muted);
+  padding: 8px 10px 7px;
+  border-bottom: 2px solid transparent;
+  margin-bottom: -1px;
+  border-radius: 0;
+}
+
+.sp-tab:hover {
+  background: none;
+  color: var(--fg);
+}
+
+.sp-tab[aria-selected='true'] {
+  color: var(--fg);
+  border-bottom-color: var(--accent);
+}
+
+.sp-body {
+  min-height: 120px;
+}
+
+/* Invite box */
+.sp-invite {
+  margin-bottom: 4px;
+}
+
+.sp-invite-box {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 0 10px;
+  background: var(--bg);
+  color: var(--muted);
+}
+
+.sp-invite-box:focus-within {
+  border-color: var(--accent);
+}
+
+.sp-invite-box input {
+  border: none;
+  margin: 0;
+  padding: 8px 0;
+  font-size: 13px;
+  background: transparent;
+  color: var(--fg);
+}
+
+.sp-invite-box input::placeholder {
+  color: var(--muted);
+}
+
+.sp-suggestions {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  right: 0;
+  margin: 0;
+  padding: 4px;
+  list-style: none;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  box-shadow: var(--shadow-popup);
+  z-index: 10;
+}
+
+.sp-suggestions button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  border: none;
+  background: none;
+  font: inherit;
+  font-size: 13px;
+  color: var(--fg);
+  text-align: left;
+  padding: 6px 8px;
+  border-radius: 6px;
+}
+
+.sp-suggestions button:hover,
+.sp-suggestions button.active {
+  background: var(--panel-hover);
+}
+
+.sp-avatar {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 28px;
+  height: 28px;
+  border-radius: 9999px;
+  background: var(--panel-hover);
+  color: var(--fg);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.sp-suggest-name {
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+.sp-suggest-email {
+  margin-left: auto;
+  font-size: 12px;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.sp-invite-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.sp-invite-help {
+  margin: 6px 0 0;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.sp-invite-warning {
+  color: var(--fg);
+}
+
+.sp-selected-name {
+  flex: 1;
+  min-width: 0;
+  font-size: 13px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Native selects, styled to match the app controls */
+.sp-select {
+  font: inherit;
+  font-size: 13px;
+  color: var(--fg);
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 5px 8px;
+  margin: 0;
+  width: auto;
+}
+
+.sp-select:disabled {
+  opacity: 0.6;
+}
+
+.sp-primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--white-fg);
+  font-size: 13px;
+  padding: 6px 12px;
+}
+
+.sp-primary:hover {
+  background: var(--accent);
+  opacity: 0.9;
+}
+
+/* People with access */
+.sp-section-label {
+  margin: 16px 0 4px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.sp-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  max-height: 220px;
+  overflow-y: auto;
+  border-radius: 6px;
+}
+
+.sp-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 2px;
+}
+
+.sp-list .sp-row + .sp-row {
+  border-top: 1px solid var(--border);
+}
+
+.sp-row-text {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+}
+
+.sp-row-name {
+  font-size: 13px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.sp-row-email {
+  font-size: 12px;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.sp-row-role-static {
+  font-size: 12px;
+  color: var(--muted);
+  flex: none;
+}
+
+.sp-remove {
+  flex: none;
+  border: none;
+  background: none;
+  color: var(--danger);
+  font-size: 12px;
+  padding: 4px 6px;
+  border-radius: 6px;
+}
+
+.sp-remove:hover {
+  background: var(--danger-soft);
+}
+
+.sp-context {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 12px 0 0;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+/* Publish tab */
+.sp-toggle-row {
+  justify-content: space-between;
+  padding: 4px 0;
+}
+
+.sp-toggle-label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--fg);
+  min-width: 0;
+}
+
+.sp-toggle-help {
+  display: block;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.sp-switch {
+  position: relative;
+  flex: none;
+  width: 36px;
+  height: 22px;
+  border: none;
+  border-radius: 9999px;
+  background: var(--border);
+  padding: 0;
+  transition: background-color 120ms ease;
+}
+
+.sp-switch[aria-checked='true'] {
+  background: var(--accent);
+}
+
+.sp-switch:disabled {
+  opacity: 0.6;
+}
+
+.sp-switch-knob {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 18px;
+  height: 18px;
+  border-radius: 9999px;
+  background: var(--white-fg);
+  border: 1px solid var(--border);
+  transition: transform 120ms ease;
+}
+
+.sp-switch[aria-checked='true'] .sp-switch-knob {
+  transform: translateX(14px);
+}
+
+.sp-publish-fields {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: 8px;
+}
+
+.sp-field-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.sp-field-label {
+  flex: 1;
+  font-size: 13px;
+  color: var(--fg);
+}
+
+.sp-date {
+  font: inherit;
+  font-size: 13px;
+  color: var(--fg);
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 5px 8px;
+  margin: 0;
+  width: auto;
+}
+
+.sp-link-btn {
+  flex: none;
+  border: none;
+  background: none;
+  color: var(--accent);
+  font-size: 12px;
+  padding: 4px 6px;
+  border-radius: 6px;
+}
+
+.sp-link-btn:hover {
+  background: var(--accent-soft);
+}
+
+.sp-link-btn:disabled {
+  opacity: 0.6;
+}
+
+.sp-link-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.sp-link-icon {
+  display: inline-flex;
+  flex: none;
+  color: var(--muted);
+}
+
+.sp-link-row input {
+  flex: 1;
+  min-width: 0;
+  font-size: 12px;
+  color: var(--muted);
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 6px 8px;
+  margin: 0;
+}
+
+.sp-copy-btn {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  padding: 6px 10px;
+}
+
+.sp-copy-status {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.sp-revoke {
+  align-self: flex-start;
+  color: var(--danger);
+  border-color: var(--danger-border);
+  background: var(--bg);
+  font-size: 13px;
+}
+
+.sp-revoke:hover {
+  background: var(--danger-soft);
+}
+
+.sp-error {
+  margin: 12px 0 0;
+  font-size: 12px;
+  color: var(--danger);
+}
+
+.sp-muted {
+  margin: 12px 0 0;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+/* Every interactive element is keyboard reachable with a visible focus ring */
+.sp-popover button:focus-visible,
+.sp-popover input:focus-visible,
+.sp-popover select:focus-visible,
+.sp-popover [tabindex='0']:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.sp-invite-box input:focus-visible {
+  outline: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sp-switch,
+  .sp-switch-knob {
+    transition: none;
+  }
+}

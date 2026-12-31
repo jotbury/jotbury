@@ -1,0 +1,131 @@
+.db-csv-backdrop {
+  position: fixed;
+  inset: 0;
+  background: var(--backdrop);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 1000;
+}
+
+.db-csv-dialog {
+  width: 640px;
+  max-width: 94vw;
+  max-height: 86vh;
+  overflow-y: auto;
+  background: var(--bg);
+  color: var(--fg);
+  border-radius: 10px;
+  box-shadow: var(--shadow-popup);
+  padding: 14px 16px;
+  box-sizing: border-box;
+}
+
+.db-csv-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 10px;
+}
+
+.db-csv-title {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.db-csv-body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.db-csv-file-input {
+  font-size: 13px;
+}
+
+.db-csv-hint {
+  margin: 0;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.db-csv-file-name {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.db-csv-mapping,
+.db-csv-preview {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+.db-csv-mapping-row {
+  display: grid;
+  grid-template-columns: 1fr 1.2fr;
+  gap: 8px;
+  align-items: center;
+  padding: 6px 10px;
+  font-size: 12px;
+  border-bottom: 1px solid var(--border);
+}
+
+.db-csv-mapping-row:last-child {
+  border-bottom: none;
+}
+
+.db-csv-mapping-head {
+  background: var(--panel);
+  font-weight: 600;
+}
+
+.db-csv-preview .db-csv-mapping-row {
+  grid-template-columns: repeat(auto-fit, minmax(90px, 1fr));
+  overflow: hidden;
+}
+
+.db-csv-preview .db-csv-mapping-row span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.db-csv-col-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.db-csv-footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.db-csv-summary-line {
+  margin: 0;
+  font-size: 13px;
+}
+
+.db-csv-errors {
+  border: 1px solid var(--danger-border);
+  background: var(--danger-soft);
+  border-radius: 8px;
+  padding: 8px 10px;
+  font-size: 12px;
+}
+
+.db-csv-errors-title {
+  margin: 0 0 4px;
+  font-weight: 600;
+  color: var(--danger);
+}
+
+.db-csv-errors ul {
+  margin: 0;
+  padding-left: 18px;
+  color: var(--danger);
+}

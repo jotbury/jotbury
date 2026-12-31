@@ -1,0 +1,25 @@
+{
+  "name": "jotbury",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "packageManager": "pnpm@9.15.0",
+  "scripts": {
+    "dev": "concurrently -n api,web -c blue,green \"pnpm --filter @jotbury/api start:dev\" \"pnpm --filter @jotbury/web dev\"",
+    "test": "pnpm -r test",
+    "typecheck": "pnpm -r typecheck",
+    "lint": "pnpm -r lint",
+    "db:test:setup": "bash apps/api/scripts/db-test-setup.sh",
+    "check": "pnpm db:test:setup && pnpm -r test && pnpm -r typecheck && pnpm -r lint",
+    "e2e": "pnpm --filter @jotbury/e2e e2e"
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.0"
+  },
+  "pnpm": {
+    "overrides": {
+      "cross-spawn@7": ">=7.1.1 <8",
+      "minimatch@11": ">=11.0.10 <12"
+    }
+  }
+}

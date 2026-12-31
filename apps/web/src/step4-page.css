@@ -1,0 +1,113 @@
+/* Step 4: quiet page top, selection toolbar extras, starters under the title. */
+.page-bar-slot {
+  display: inline-flex;
+  align-items: center;
+}
+.page-bar-slot:empty {
+  display: none;
+}
+.page-header-bar .save-status {
+  margin: 0 4px 0 0;
+  white-space: nowrap;
+}
+.page-status-row {
+  display: flex;
+  min-height: 18px;
+}
+
+/* One centred text column, like Notion: title, header controls, status, banners, body, starter chips and backlinks.
+   Only the cover spans the pane. "Full width" on a page widens the column. */
+.page-workspace-main[data-width='full'] {
+  --page-column: 960px;
+}
+.page-doc > :not(.page-head),
+.page-doc .page-header-area,
+.page-doc .page-header-root > :not(.page-cover, .cover-picker),
+.page-workspace-main > .backlinks {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: var(--page-column, 720px);
+  margin-inline: auto;
+}
+.page-doc .page-header-controls {
+  padding-inline: 0;
+}
+.page-doc .tiptap {
+  max-width: none;
+}
+
+/* A chosen icon sits on its own line above the title, like Notion, so the title keeps the column edge. */
+.page-doc .page-icon-header:has(.page-icon-big > span:not(.placeholder)) {
+  flex-direction: column;
+}
+.page-doc .page-icon-header:has(.page-icon-big > span:not(.placeholder)) .page-title-input {
+  flex: none;
+}
+.page-doc .page-icon-big:not(:has(.placeholder)) {
+  padding-inline: 0;
+}
+
+/* The faded "add icon" button hangs in the left gutter, so the title starts on the same edge as the body. */
+@media (min-width: 769px) {
+  .page-doc .page-icon-big:has(.placeholder) {
+    position: absolute;
+    right: 100%;
+  }
+  /* The row panel's gutter is too narrow to hold it. */
+  .db-peek-scroll .page-doc .page-icon-big:has(.placeholder) {
+    position: static;
+  }
+}
+
+/* Change icon / Add cover / Add comment: shown on hover or keyboard focus, always on touch screens. */
+.page-hover-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  min-height: 28px;
+  align-items: center;
+}
+.page-hover-btn {
+  border: none;
+  background: none;
+  padding: 2px 0;
+  border-radius: 4px;
+  color: var(--muted);
+  font-family: var(--font-ui);
+  font-size: 13px;
+}
+.page-hover-btn:hover {
+  color: var(--fg);
+}
+.page-hover-btn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.page-head .page-hover-row,
+.page-head .page-icon-big:has(.placeholder) {
+  opacity: 0;
+}
+.page-head:hover .page-hover-row,
+.page-head:hover .page-icon-big:has(.placeholder),
+.page-head .page-hover-row:focus-within,
+.page-head .page-icon-big:has(.placeholder):focus-visible {
+  opacity: 1;
+}
+@media (hover: none) {
+  .page-head .page-hover-row,
+  .page-head .page-icon-big:has(.placeholder) {
+    opacity: 1;
+  }
+}
+
+/* Empty page: the body is one line tall, so the starter chips sit right under it. */
+.editor-body.is-empty .tiptap {
+  min-height: 0;
+}
+
+@media print {
+  .page-hover-row,
+  .page-status-row {
+    display: none;
+  }
+}
