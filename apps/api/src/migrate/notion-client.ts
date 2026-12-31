@@ -40,6 +40,8 @@ export interface NotionClientOptions {
   fetchFn?: typeof fetch;
   /** Maximum file download size in bytes (defaults to Jotbury's largest accepted attachment size). */
   maxFileBytes?: number;
+  /** All files together. One more after that is refused (`TOO_BIG`). */
+  maxTotalBytes?: number;
   /** Idle timeout for one file download request. */
   fileTimeoutMs?: number;
   /** Optional SSRF options (e.g. custom dnsLookup for tests). */
@@ -76,6 +78,15 @@ function parseRetryAfterMs(headerVal: string | null): number | null {
   return null;
 }
 
+/** The limit of a whole export: it ends the export, and is never only noted down like the failure of one page. */
+export const tooBig = (what: string): NotionApiError => new NotionApiError(0, 'TOO_BIG', `${what} is over the limit`);
+
+/** The error codes that Notion documents, for a request that is refused. */
+const NOTION_CODES = new Set([
+  'invalid_json', 'invalid_request_url', 'invalid_request', 'invalid_grant', 'validation_error', 'missing_version',
+  'unauthorized', 'restricted_resource', 'object_not_found', 'conflict_error',
+]);
+
 export class NotionClient {
   private readonly token: string;
   private readonly baseUrl: string;
@@ -84,6 +95,8 @@ export class NotionClient {
   private readonly sleep: (ms: number) => Promise<void>;
   private readonly fetchFn: typeof fetch;
   private readonly maxFileBytes: number;
+  private readonly maxTotalBytes: number;
+  private downloadedBytes = 0;
   private readonly ssrfOptions?: SsrfOptions;
   private readonly fileTimeoutMs: number;
   private readonly allowedTestFileOrigin: string | null;
@@ -101,6 +114,7 @@ export class NotionClient {
     this.sleep = opts.sleep ?? defaultSleep;
     this.fetchFn = opts.fetchFn ?? globalThis.fetch;
     this.maxFileBytes = opts.maxFileBytes ?? DEFAULT_MAX_DOWNLOAD_BYTES;
+    this.maxTotalBytes = opts.maxTotalBytes ?? Infinity;
     this.ssrfOptions = opts.ssrfOptions;
     this.fileTimeoutMs = opts.fileTimeoutMs ?? FILE_DOWNLOAD_TIMEOUT_MS;
     if (process.env.NODE_ENV === 'test' && opts.baseUrl && opts.baseUrl.trim().length > 0) {
@@ -141,7 +155,8 @@ export class NotionClient {
       await this.scheduleSlot();
       let res: Response;
       try {
-        res = await this.fetchFn(url, init);
+        // Never on to another address: the key goes to Notion and nowhere else.
+        res = await this.fetchFn(url, { ...init, redirect: 'error' });
       } catch (err) {
         if (attempt < MAX_RETRIES) {
           await this.sleep(this.retryBaseDelayMs * Math.pow(2, attempt));
@@ -173,7 +188,8 @@ export class NotionClient {
         let msg = `Notion API error HTTP ${res.status}`;
         try {
           const body = (await res.json()) as { code?: string; message?: string };
-          if (typeof body.code === 'string') code = body.code;
+          // Notion's own words only: the code is kept in files and logs, where nothing else may get to.
+          if (typeof body.code === 'string' && NOTION_CODES.has(body.code)) code = body.code;
           if (typeof body.message === 'string') msg = body.message;
         } catch {
           // ignore parse error
@@ -194,7 +210,7 @@ export class NotionClient {
     };
   }
 
-  async searchAll(filterValue?: 'page' | 'database'): Promise<Array<NotionPage | NotionDatabase>> {
+  async searchAll(filterValue?: 'page' | 'database', maxItems = Infinity): Promise<Array<NotionPage | NotionDatabase>> {
     const results: Array<NotionPage | NotionDatabase> = [];
     let cursor: string | undefined;
     do {
@@ -214,6 +230,7 @@ export class NotionClient {
         },
       );
       results.push(...res.results);
+      if (results.length > maxItems) throw tooBig('the list');
       cursor = res.has_more && res.next_cursor ? res.next_cursor : undefined;
     } while (cursor);
     return results;
@@ -416,6 +433,19 @@ export class NotionClient {
   }
 
   async downloadFile(url: string): Promise<{ bytes: Buffer; contentType: string | null }> {
+    if (this.downloadedBytes >= this.maxTotalBytes) throw tooBig('the size of all files');
+    const file = await this.downloadOne(url);
+    this.countBytes(file.bytes.length);
+    return file;
+  }
+
+  /** Counts what is kept of Notion, files and text alike, and ends the export when that is more than `maxTotalBytes`. */
+  countBytes(bytes: number): void {
+    this.downloadedBytes += bytes;
+    if (this.downloadedBytes > this.maxTotalBytes) throw tooBig('the size of all files');
+  }
+
+  private async downloadOne(url: string): Promise<{ bytes: Buffer; contentType: string | null }> {
     let currentUrl = url;
     let redirects = 0;
     let attempt = 0;

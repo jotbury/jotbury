@@ -12,6 +12,7 @@ import {
   type DropSpot,
   type FilterNode,
   type FooterKind,
+  type NotionImportStatus,
   type PropertyType,
   type SortItem,
   type TemplateCategory,
@@ -1258,6 +1259,28 @@ export const api = {
       method: 'PATCH',
       body: JSON.stringify(patch),
     }),
+  notionImport: (ws: string) =>
+    req<NotionImportStatus>(`/workspaces/${encodeURIComponent(ws)}/notion-import`),
+  notionImportConnect: (ws: string, key: string) =>
+    req<NotionImportStatus>(`/workspaces/${encodeURIComponent(ws)}/notion-import`, {
+      method: 'POST',
+      body: JSON.stringify({ key }),
+    }),
+  notionImportRead: (ws: string, job: string, ids: string[]) =>
+    req<NotionImportStatus>(`/workspaces/${encodeURIComponent(ws)}/notion-import/read`, {
+      method: 'POST',
+      body: JSON.stringify({ job, ids }),
+    }),
+  notionImportStart: (ws: string, job: string) =>
+    req<NotionImportStatus>(`/workspaces/${encodeURIComponent(ws)}/notion-import/start`, {
+      method: 'POST',
+      body: JSON.stringify({ job }),
+    }),
+  notionImportStop: (ws: string, job: string) =>
+    req<NotionImportStatus>(
+      `/workspaces/${encodeURIComponent(ws)}/notion-import?job=${encodeURIComponent(job)}`,
+      { method: 'DELETE' },
+    ),
 };
 
 export type WorkspaceRole = 'owner' | 'admin' | 'editor' | 'commenter' | 'viewer';

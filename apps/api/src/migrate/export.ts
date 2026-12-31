@@ -17,7 +17,7 @@ import {
   writeJsonAtomic,
 } from './io.ts';
 import { listContents } from './bundle-check.ts';
-import { NotionApiError, NotionClient } from './notion-client.ts';
+import { NotionApiError, NotionClient, tooBig } from './notion-client.ts';
 import { reasonOf } from './reason.ts';
 import type {
   DownloadedFileRecord,
@@ -41,6 +41,11 @@ export interface ExportOptions {
   minIntervalMs?: number;
   retryBaseDelayMs?: number;
   maxFileBytes?: number;
+  /** Over one of these the export ends with `TOO_BIG`: all files together, and pages and rows together. */
+  maxTotalBytes?: number;
+  maxItems?: number;
+  /** After each page or row: how many have been read. */
+  onProgress?: (done: number) => void;
 }
 
 export interface ExportResult {
@@ -56,9 +61,13 @@ export interface ExportResult {
   failedIds: Array<{ id: string; code: string; reason?: string }>;
 }
 
-const failed = (id: string, err: unknown, content?: unknown): ExportResult['failedIds'][number] => ({
-  id, code: err instanceof NotionApiError ? err.code : 'EXPORT_ERROR', reason: reasonOf(err, content),
-});
+const isTooBig = (err: unknown): boolean => err instanceof NotionApiError && err.code === 'TOO_BIG';
+
+/** Notes down a failure. One that is about the whole export goes on and ends it. */
+const failed = (id: string, err: unknown, content?: unknown): ExportResult['failedIds'][number] => {
+  if (isTooBig(err)) throw err;
+  return { id, code: err instanceof NotionApiError ? err.code : 'EXPORT_ERROR', reason: reasonOf(err, content) };
+};
 
 const PAGINATABLE_PROP_TYPES = new Set(['title', 'rich_text', 'relation', 'people']);
 
@@ -254,6 +263,7 @@ async function resolveSyncedBlocks(
           await collectAndDownloadBlockFiles(client, manifest, filesDir, children, result);
           await resolveSyncedBlocks(client, manifest, filesDir, children, syncedDir, seenSynced, result);
           writeJsonAtomic(targetPath, children, 0o600);
+          client.countBytes(fs.statSync(targetPath).size);
         } catch (err) {
           result.failedIds.push(failed(sourceId, err)); // the pages that show it go on, with what was read last time
         }
@@ -307,6 +317,7 @@ export async function exportNotionBundle(opts: ExportOptions): Promise<ExportRes
     minIntervalMs: opts.minIntervalMs,
     retryBaseDelayMs: opts.retryBaseDelayMs,
     maxFileBytes: opts.maxFileBytes,
+    maxTotalBytes: opts.maxTotalBytes,
   });
 
   const result: ExportResult = {
@@ -420,6 +431,9 @@ export async function exportNotionBundle(opts: ExportOptions): Promise<ExportRes
     if (Date.parse(item.last_edited_time) >= readAt - 120_000) item.last_edited_time += ` read ${readAt}`;
   };
 
+  const maxItems = opts.maxItems ?? Infinity;
+  let itemsRead = 0;
+
   const exportPageOrRow = async (
     page: NotionPage,
     targetDir: string,
@@ -429,6 +443,8 @@ export async function exportNotionBundle(opts: ExportOptions): Promise<ExportRes
       result.failedIds.push({ id: '[invalid]', code: 'INVALID_ID' });
       return null;
     }
+    if (++itemsRead > maxItems) throw tooBig('the number of pages and rows');
+    opts.onProgress?.(itemsRead);
     const outFile = safeNotionJsonPath(targetDir, page.id);
     const existingBundle = readJsonIfExists<ExportedPageBundle>(outFile);
     const unchanged = manifest.lastEdited[page.id] === page.last_edited_time && existingBundle !== null;
@@ -450,6 +466,7 @@ export async function exportNotionBundle(opts: ExportOptions): Promise<ExportRes
       await resolveSyncedBlocks(client, manifest, filesDir, blocks, syncedDir, seenSynced, result);
       const bundle: ExportedPageBundle = { page, blocks };
       writeJsonAtomic(outFile, bundle, 0o600);
+      client.countBytes(fs.statSync(outFile).size);
       const oversized = result.failedIds.slice(failuresBefore).filter((f) => f.code === 'FILE_TOO_LARGE');
       for (const failure of oversized) failure.id = page.id;
       // Left unmarked when a file was skipped, so a rerun reports it again.
@@ -486,7 +503,8 @@ export async function exportNotionBundle(opts: ExportOptions): Promise<ExportRes
     }
 
     try {
-      const rows = await client.queryDatabase(db.id, opts.limitRows);
+      // One more than may still be read: that one ends the export, before a table of any size is in memory.
+      const rows = await client.queryDatabase(db.id, opts.limitRows ?? (opts.maxItems === undefined ? undefined : maxItems - itemsRead + 1));
       rowIds = [];
       for (const row of rows) {
         if (isValidNotionId(row.id)) {

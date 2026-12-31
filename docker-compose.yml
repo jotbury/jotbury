@@ -104,6 +104,7 @@ services:
       LINK_PREVIEW_CACHE_MAX_BYTES: ${LINK_PREVIEW_CACHE_MAX_BYTES:-}
       LINK_PREVIEW_WS_IMAGES_PER_DAY: ${LINK_PREVIEW_WS_IMAGES_PER_DAY:-}
       LOG_LEVEL: ${LOG_LEVEL:-}
+      NOTION_IMPORT_DIR: /data/import/screen
     volumes:
       - images:/data/images
       - files:/data/files

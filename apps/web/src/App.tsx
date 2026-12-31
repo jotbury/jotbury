@@ -1799,6 +1799,7 @@ function AppUntilSignOut({ onSignedOut }: { onSignedOut: () => void }) {
       {importOpen && activeWs && (
         <ImportDialog
           workspaceId={activeWs.id}
+          canImportNotion={activeWs.role === 'owner' || activeWs.role === 'admin'}
           onClose={() => setImportOpen(false)}
           onImported={async (firstPageId) => {
             await refreshPages(activeWs);

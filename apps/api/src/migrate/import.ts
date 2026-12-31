@@ -98,6 +98,15 @@ export interface ImportOptions {
   addHeldBackRows?: boolean;
   /** New pages and tables at the top level are open to the workspace at once, not private to the person who imports. */
   openToWorkspace?: boolean;
+  /**
+   * Makes a copy of its own: the ids in Jotbury follow from this as well, so that what another import has made is neither found
+   * nor touched. The dry run before it and the import get the same one.
+   */
+  copyId?: string;
+  /** Before each page and row: once for making it and once for its text. A dry run says it, too. */
+  onProgress?: (done: number, total: number) => void;
+  /** Before each page, table, column and row is written. To end the import there, throw. */
+  beforeWrite?: () => void;
 }
 
 /** The id map's name for the page with the descriptions of the columns. No page of Notion has it. */
@@ -596,10 +605,12 @@ class EditedInJotbury extends Error {}
 async function runImport(opts: ImportOptions, lock: () => Promise<void>): Promise<MigrationReport> {
   const bundleDir = path.resolve(opts.bundleDir);
   const dryRun = Boolean(opts.dryRun);
+  const idFor = (notionId: string): string => jotburyIdFor(opts.workspaceId, opts.copyId ? `${opts.copyId}:${notionId}` : notionId);
   const manifest = readManifest(() => readSafeBundleJsonIfExists<ExportManifest>(bundleDir, 'manifest.json'));
   checkBundle(bundleDir, manifest);
   /** Before each thing that is written, and never where a failure is only noted: without the lock the import stops. */
   const stillLocked = async (): Promise<void> => {
+    opts.beforeWrite?.();
     if (!dryRun) await lock();
   };
   await stillLocked(); // before the id map is read: the run that had it may just have written it
@@ -707,6 +718,8 @@ async function runImport(opts: ImportOptions, lock: () => Promise<void>): Promis
   const dbBundles = new Map<string, ExportedDatabaseBundle>();
   const pageBundles = new Map<string, ExportedPageBundle>();
   const rowBundles = new Map<string, ExportedPageBundle>();
+  let steps = 0;
+  const progress = (): void => opts.onProgress?.(++steps, 2 * (pageBundles.size + rowBundles.size));
   /** What the columns of a table are called in Jotbury, by the table's id in Notion. */
   const columnNames = new Map<string, string[]>();
   /** `id`: of the page, row, database or file, or of a column behind that of its database. */
@@ -890,14 +903,14 @@ async function runImport(opts: ImportOptions, lock: () => Promise<void>): Promis
   ].filter(({ notionId }) => !idMap.entries[notionId]);
   for (let i = 0; i < missing.length; i += STAMP_CHUNK) {
     const part = missing.slice(i, i + STAMP_CHUNK);
-    const where = { id: { in: part.map((m) => jotburyIdFor(opts.workspaceId, m.notionId)) }, workspaceId: opts.workspaceId };
+    const where = { id: { in: part.map((m) => idFor(m.notionId)) }, workspaceId: opts.workspaceId };
     const [pages, databases] = await withIdentity(opts.asUserId, async (tx) => [
       await tx.page.findMany({ where, select: { id: true, createdAt: true } }),
       await tx.database.findMany({ where, select: { id: true, createdAt: true, pageId: true } }),
     ] as const);
     const made = new Map([...pages, ...databases].map((m): [string, { id: string; createdAt: Date; pageId?: string }] => [m.id, m]));
     for (const { notionId, kind, databaseId } of part) {
-      const m = made.get(jotburyIdFor(opts.workspaceId, notionId));
+      const m = made.get(idFor(notionId));
       if (!m) continue;
       idMap.entries[notionId] = {
         jotburyId: m.id,
@@ -1010,7 +1023,7 @@ async function runImport(opts: ImportOptions, lock: () => Promise<void>): Promis
    * said, and nothing is done. An entry with an id that the importer would not have given says neither: verification refuses it.
    */
   const isGone = async (kind: 'page' | 'database' | 'row', notionId: string, entry: IdMapEntry): Promise<boolean> => {
-    if (jotburyStates.has(entry.jotburyId) || entry.kind !== kind || entry.jotburyId !== jotburyIdFor(opts.workspaceId, notionId)) return false;
+    if (jotburyStates.has(entry.jotburyId) || entry.kind !== kind || entry.jotburyId !== idFor(notionId)) return false;
     // A row is seen by whoever sees its table.
     if (kind !== 'row' && (await isHidden(entry.hostingPageId ?? entry.jotburyId))) {
       leaveUnseen(kind, notionId, entry.jotburyId);
@@ -1543,6 +1556,7 @@ async function runImport(opts: ImportOptions, lock: () => Promise<void>): Promis
     const page = item.bundle.page;
     writing = page.id;
     await stillLocked();
+    progress();
     const existing = idMap.entries[page.id];
     const parentRes = await resolveParentJotburyPageId(page.parent);
     const parentJotburyId = parentRes?.jotburyId ?? null;
@@ -1596,7 +1610,7 @@ async function runImport(opts: ImportOptions, lock: () => Promise<void>): Promis
         const title = titleOf(page) || 'Untitled';
         const icon = iconOf(page);
         if (!dryRun) {
-          const id = jotburyIdFor(opts.workspaceId, page.id);
+          const id = idFor(page.id);
           const visibility = opts.openToWorkspace ? 'workspace' : 'private';
           const created = await makeNew(id, 'page', (watch) =>
             createPage(opts.asUserId, opts.workspaceId, { title, icon, parentId: parentJotburyId, visibility }, undefined, undefined, id, watch));
@@ -1667,7 +1681,7 @@ async function runImport(opts: ImportOptions, lock: () => Promise<void>): Promis
       try {
         const icon = tableIconOf(db);
         if (!dryRun) {
-          const id = jotburyIdFor(opts.workspaceId, db.id);
+          const id = idFor(db.id);
           const created = (await makeNew(id, 'database', (watch) => createDatabase(opts.asUserId, opts.workspaceId, {
             name,
             icon,
@@ -2291,6 +2305,7 @@ async function runImport(opts: ImportOptions, lock: () => Promise<void>): Promis
       const row = rowBundle.page;
       writing = row.id;
       await stillLocked();
+      progress();
       const existing = idMap.entries[row.id];
 
       if (existing) {
@@ -2339,7 +2354,7 @@ async function runImport(opts: ImportOptions, lock: () => Promise<void>): Promis
           const title = titleOf(row);
           const icon = iconOf(row);
           if (!dryRun) {
-            const id = jotburyIdFor(opts.workspaceId, row.id);
+            const id = idFor(row.id);
             const created = await makeNew(id, 'page', (watch) => createRow(
               opts.asUserId, dbEntry.jotburyId, { title, icon, values }, undefined, undefined,
               opts.addHeldBackRows ? undefined : { fingerprint: null, write: nothingBefore }, id, watch,
@@ -2918,6 +2933,7 @@ async function runImport(opts: ImportOptions, lock: () => Promise<void>): Promis
     const entry = idMap.entries[notionId];
     writing = notionId;
     await stillLocked();
+    progress();
     const inJotbury = !madeNow.has(entry.jotburyId) && !entry.jotburyId.startsWith('dry-');
     const notCopied = (): void => {
       counts.copied--;

@@ -49,6 +49,8 @@ export default defineConfig({
             NODE_ENV: 'test',
             AUTH_ALLOW_REGISTRATION: 'true',
             JWT_SECRET: 'e2e-local-only',
+            // The made-up Notion of notion-import.spec.ts.
+            NOTION_API_URL: process.env.E2E_NOTION_URL ?? 'http://127.0.0.1:3197',
             APP_DATABASE_URL: `postgresql://notion_test_user@${DB_ADDR}/${process.env.E2E_DB ?? 'jotbury_e2e'}`,
             AUTH_DATABASE_URL: `postgresql://notion_auth_user@${DB_ADDR}/${process.env.E2E_DB ?? 'jotbury_e2e'}`,
             WEB_DIST: path.resolve(__dirname, '../web/dist'),

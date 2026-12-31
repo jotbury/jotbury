@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react';
 import {
   createConcurrencyLimiter,
   executeImportPlan,
@@ -14,6 +14,7 @@ import {
   markdownFileToPage,
   stripNotionIdSuffix,
 } from './import-markdown.ts';
+import { NotionImport } from './NotionImport.tsx';
 import {
   bytesToImageFile,
   parseZipImport,
@@ -33,19 +34,44 @@ interface ImportSummary {
 
 export function ImportDialog({
   workspaceId,
+  canImportNotion,
   onClose,
   onImported,
 }: {
   workspaceId: string;
+  canImportNotion: boolean;
   onClose: () => void;
   onImported: (firstPageId: string | null) => Promise<void> | void;
 }) {
+  const [tab, setTab] = useState<'files' | 'notion'>('files');
   const [plan, setPlan] = useState<ZipImportPlan | null>(null);
   const [parseError, setParseError] = useState<string | null>(null);
   const [running, setRunning] = useState(false);
+  const [notionRunning, setNotionRunning] = useState(false);
   const [progress, setProgress] = useState<string | null>(null);
   const [summary, setSummary] = useState<ImportSummary | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+  /** Something was done in this window: it does not change over to the Notion import by itself any more. */
+  const usedRef = useRef(false);
+  const filesTabRef = useRef<HTMLButtonElement>(null);
+  const notionTabRef = useRef<HTMLButtonElement>(null);
+  const handleNotionRunning = useCallback((r: boolean) => setNotionRunning(r), []);
+
+  useEffect(() => {
+    if (!canImportNotion) return;
+    let cancelled = false;
+    api
+      .notionImport(workspaceId)
+      .then((res) => {
+        if (!cancelled && !usedRef.current && res.step !== 'none') setTab('notion');
+      })
+      .catch(() => {
+        /* leave on Files tab */
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [workspaceId, canImportNotion]);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -58,8 +84,32 @@ export function ImportDialog({
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [onClose, running]);
 
+  function pickTab(next: 'files' | 'notion') {
+    usedRef.current = true;
+    setTab(next);
+  }
+
+  function onTabKeyDown(e: ReactKeyboardEvent<HTMLDivElement>) {
+    if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
+      e.preventDefault();
+      const next = tab === 'files' ? 'notion' : 'files';
+      pickTab(next);
+      if (next === 'files') filesTabRef.current?.focus();
+      else notionTabRef.current?.focus();
+    } else if (e.key === 'Home') {
+      e.preventDefault();
+      pickTab('files');
+      filesTabRef.current?.focus();
+    } else if (e.key === 'End') {
+      e.preventDefault();
+      pickTab('notion');
+      notionTabRef.current?.focus();
+    }
+  }
+
   async function handleFilesSelected(files: FileList | null) {
     if (!files || files.length === 0) return;
+    usedRef.current = true;
     setParseError(null);
     setSummary(null);
     setPlan(null);
@@ -204,6 +254,64 @@ export function ImportDialog({
           </button>
         </div>
 
+        {canImportNotion && (
+          <div
+            className="io-tabs"
+            role="tablist"
+            aria-label="Import source"
+            onKeyDown={onTabKeyDown}
+          >
+            <button
+              ref={filesTabRef}
+              id="io-tab-files"
+              type="button"
+              role="tab"
+              aria-selected={tab === 'files'}
+              aria-controls="io-panel-files"
+              tabIndex={tab === 'files' ? 0 : -1}
+              className={`io-tab${tab === 'files' ? ' is-active' : ''}`}
+              disabled={running}
+              onClick={() => pickTab('files')}
+            >
+              Files
+            </button>
+            <button
+              ref={notionTabRef}
+              id="io-tab-notion"
+              type="button"
+              role="tab"
+              aria-selected={tab === 'notion'}
+              aria-controls="io-panel-notion"
+              tabIndex={tab === 'notion' ? 0 : -1}
+              className={`io-tab${tab === 'notion' ? ' is-active' : ''}`}
+              disabled={running}
+              onClick={() => pickTab('notion')}
+            >
+              From Notion{notionRunning ? ' (running)' : ''}
+            </button>
+          </div>
+        )}
+
+        {canImportNotion && tab === 'notion' ? (
+          <div
+            id="io-panel-notion"
+            role="tabpanel"
+            aria-labelledby="io-tab-notion"
+          >
+            <NotionImport
+              workspaceId={workspaceId}
+              onImported={onImported}
+              onClose={onClose}
+              onRunning={handleNotionRunning}
+            />
+          </div>
+        ) : (
+        <div
+          id="io-panel-files"
+          role={canImportNotion ? 'tabpanel' : undefined}
+          aria-labelledby={canImportNotion ? 'io-tab-files' : undefined}
+          className="io-files-panel"
+        >
         <div className="io-file-picker">
           <p className="muted small">
             Choose Markdown (<code>.md</code>, <code>.markdown</code>, <code>.txt</code>) files or a{' '}
@@ -311,6 +419,8 @@ export function ImportDialog({
             </button>
           )}
         </div>
+        </div>
+        )}
       </div>
     </div>
   );

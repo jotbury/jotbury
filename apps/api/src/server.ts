@@ -2,6 +2,7 @@ import { buildApp } from './app.ts';
 import { closeAllCollabRooms } from './collab/index.ts';
 import { closeDatabasePools } from './db.ts';
 import { resolveListenHost } from './listen-host.ts';
+import { removeLeftovers } from './notion-import/jobs.ts';
 import { createShutdown } from './shutdown.ts';
 
 // Thin server entrypoint. The app itself is built by buildApp() (shared with tests
@@ -9,6 +10,8 @@ import { createShutdown } from './shutdown.ts';
 //   PORT   (default 3000), HOST (default 127.0.0.1).
 const port = Number(process.env.PORT ?? 3000);
 const host = resolveListenHost(process.env);
+
+removeLeftovers();
 
 const app = buildApp();
 

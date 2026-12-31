@@ -157,7 +157,7 @@ After the build, the app connects out only for these:
 | Link previews and images by address | A signed-in user adds a bookmark, or an image from a web address. There is no switch to turn this off. Private and local addresses are refused. |
 | E-mail | Only if `MAIL_HOST` is set. |
 | Webhooks | Only if `WEBHOOK_SECRET_KEY` is set and someone creates one. |
-| Notion | Only when you run the importer yourself. |
+| Notion | Only when an owner or admin of a workspace uses **Import > From Notion**, or you run the command line importer. |
 | AI | Only if `HELIX_URL` is set. It is unset by default, so no page text goes to any model. |
 
 Embedded videos and similar are loaded by the reader's browser from the site that hosts them. The build downloads
@@ -165,9 +165,18 @@ base images, Debian packages, npm packages and Prisma's engine files.
 
 ## Importing from Notion
 
-There is a command line importer. It is not part of the web app, it was written for the maintainer's own move, and it
-has not been tried with every kind of Notion content. Import into a fresh workspace first and check the result.
-Everything it imports is private to the account you run it as until you move it.
+Owners and admins of a workspace choose **Import > From Notion** in the left bar. The window says how to get a Notion key, lets
+you tick pages and tables, and shows what will be different before anything is made. The key is used for that one import and
+is never saved. What you import is private to you until you share it, and importing a page again makes a second copy.
+
+It has not been tried with every kind of Notion content. Try a few pages first and check the result. One import takes at most
+20,000 pages and rows and 2 GB of files. The files wait in the `import` volume meanwhile and are removed afterwards. An import
+that runs while the app restarts stops there; what was copied stays.
+
+### From the command line
+
+For larger moves there is a command line importer. It was written for the maintainer's own move. Import into a fresh workspace
+first and check the result. Everything it imports is private to the account you run it as until you move it.
 
 1. In Notion, create an internal integration, copy its secret, and connect it to the pages you want to move.
 2. Export (this is the step that talks to Notion):

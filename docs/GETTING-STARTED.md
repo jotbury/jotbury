@@ -123,4 +123,6 @@ On Windows and Linux, use Ctrl where this says Cmd.
 Uploaded files other than images are not in the zip.
 It also leaves out the trash, and pages you cannot open.
 
-To bring pages in, choose **Import** in the left bar. It takes Markdown and text files, or a zip of them.
+To bring pages in, choose **Import** in the left bar. It takes Markdown and text files, or a zip of them. Owners and admins of a
+workspace can also choose **From Notion** there: paste a Notion key, tick the pages and tables you want, look at the preview,
+and import. What you import is private to you until you share it.

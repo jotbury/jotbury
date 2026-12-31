@@ -41,6 +41,8 @@ import { linkPreviewRoutes } from './routes/link-preview.ts';
 import { EMBED_FRAME_SRC_HOSTS } from '@jotbury/shared';
 import { hooksRoutes } from './routes/hooks.ts';
 import { exportRoutes } from './routes/export.ts';
+import { notionImportRoutes } from './routes/notion-import.ts';
+import { notionImports } from './notion-import/jobs.ts';
 import { mcpRoutes } from './routes/mcp.ts';
 import { collabRoutes } from './routes/collab.ts';
 import { guestRoutes } from './routes/guests.ts';
@@ -229,6 +231,7 @@ export function buildApp(opts: AppOptions = {}) {
     adminAccountRoutes,
     notificationPreferencesRoutes,
     exportRoutes,
+    notionImportRoutes,
     fileRoutes,
     linkPreviewRoutes,
     collabRoutes,
@@ -261,6 +264,7 @@ export function buildApp(opts: AppOptions = {}) {
   app.addHook('onClose', async () => {
     try {
       await closeAllCollabRooms();
+      await notionImports.closeAll();
     } finally {
       await closePool(appWorkerPrisma);
     }
