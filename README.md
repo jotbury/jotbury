@@ -31,8 +31,8 @@ New here? [Install it](#quick-start), then read [Getting started](docs/GETTING-S
 - Pages with a block editor: headings, lists, tables, code, maths, callouts, images, files, audio, video and embeds.
 - Workspaces, teamspaces, members with roles, invitations and page sharing, including public links.
 - Search, page history, comments and live editing by several people.
-- Import of Markdown, text and zip files, and of CSV into a database. Export of pages (Markdown or HTML), of all
-  pages in a workspace (zip) and of databases (CSV, one at a time).
+- Import of Markdown, text and zip files, and of CSV into a database. Export of pages (Markdown or HTML), of a whole
+  workspace (zip: pages, images and one CSV file per database) and of a single database (CSV).
 - A REST API ([docs/API.md](docs/API.md)), an MCP server ([docs/MCP.md](docs/MCP.md)) and webhooks.
 - Optional AI actions, if you run your own language model server.
 

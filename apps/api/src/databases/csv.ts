@@ -284,6 +284,55 @@ async function formatCsvBatch(
   return lines.length > 0 ? lines.join('\r\n') + '\r\n' : '';
 }
 
+export async function* databaseCsvChunks(
+  userId: string,
+  db: { id: string; workspaceId: string; properties: DbPropertyRecord[] },
+): AsyncGenerator<string> {
+  yield db.properties.map((p) => rfc4180Cell(guardFormulaInjection(p.name))).join(',') + '\r\n';
+  let cursor: { position: string; id: string } | null = null;
+  for (;;) {
+    const batch = await withIdentity(userId, async (tx) => {
+      const rows = await tx.page.findMany({
+        where: {
+          databaseId: db.id,
+          isArchived: false,
+          deletedAt: null, // a row in the trash keeps isArchived false
+          ...(cursor
+            ? {
+                OR: [
+                  { position: { gt: cursor.position } },
+                  { position: cursor.position, id: { gt: cursor.id } },
+                ],
+              }
+            : {}),
+        },
+        orderBy: [{ position: 'asc' }, { id: 'asc' }],
+        take: CSV_EXPORT_PAGE_SIZE,
+        select: {
+          id: true,
+          workspaceId: true,
+          databaseId: true,
+          title: true,
+          icon: true,
+          position: true,
+          createdBy: true,
+          createdAt: true,
+          updatedBy: true,
+          updatedAt: true,
+        },
+      });
+      if (rows.length === 0) return { chunk: '', nextCursor: null as { position: string; id: string } | null };
+      const chunk = await formatCsvBatch(tx, db.workspaceId, db.properties, rows);
+      const last = rows[rows.length - 1];
+      const nextCursor = rows.length === CSV_EXPORT_PAGE_SIZE ? { position: last.position, id: last.id } : null;
+      return { chunk, nextCursor };
+    });
+    if (batch.chunk) yield batch.chunk;
+    if (!batch.nextCursor) break;
+    cursor = batch.nextCursor;
+  }
+}
+
 export async function exportDatabaseCsvStream(
   userId: string,
   databaseId: string,
@@ -294,7 +343,7 @@ export async function exportDatabaseCsvStream(
       include: { properties: { orderBy: [{ position: 'asc' }, { id: 'asc' }] } },
     });
     if (!db) throw new NotFoundError();
-    const total = await tx.page.count({ where: { databaseId: db.id, isArchived: false } });
+    const total = await tx.page.count({ where: { databaseId: db.id, isArchived: false, deletedAt: null } });
     if (total > CSV_EXPORT_MAX_ROWS) {
       throw new PayloadTooLargeError(`CSV export exceeds ${CSV_EXPORT_MAX_ROWS} rows`);
     }
@@ -303,55 +352,10 @@ export async function exportDatabaseCsvStream(
       type: p.type as PropertyType,
     }));
     const filename = `jotbury-${db.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'database'}.csv`;
-    return { workspaceId: db.workspaceId, properties, filename };
+    return { id: db.id, workspaceId: db.workspaceId, properties, filename };
   });
 
-  async function* generateChunks(): AsyncGenerator<string> {
-    yield meta.properties.map((p) => rfc4180Cell(guardFormulaInjection(p.name))).join(',') + '\r\n';
-    let cursor: { position: string; id: string } | null = null;
-    for (;;) {
-      const batch = await withIdentity(userId, async (tx) => {
-        const rows = await tx.page.findMany({
-          where: {
-            databaseId,
-            isArchived: false,
-            ...(cursor
-              ? {
-                  OR: [
-                    { position: { gt: cursor.position } },
-                    { position: cursor.position, id: { gt: cursor.id } },
-                  ],
-                }
-              : {}),
-          },
-          orderBy: [{ position: 'asc' }, { id: 'asc' }],
-          take: CSV_EXPORT_PAGE_SIZE,
-          select: {
-            id: true,
-            workspaceId: true,
-            databaseId: true,
-            title: true,
-            icon: true,
-            position: true,
-            createdBy: true,
-            createdAt: true,
-            updatedBy: true,
-            updatedAt: true,
-          },
-        });
-        if (rows.length === 0) return { chunk: '', nextCursor: null as { position: string; id: string } | null };
-        const chunk = await formatCsvBatch(tx, meta.workspaceId, meta.properties, rows);
-        const last = rows[rows.length - 1];
-        const nextCursor = rows.length === CSV_EXPORT_PAGE_SIZE ? { position: last.position, id: last.id } : null;
-        return { chunk, nextCursor };
-      });
-      if (batch.chunk) yield batch.chunk;
-      if (!batch.nextCursor) break;
-      cursor = batch.nextCursor;
-    }
-  }
-
-  return { filename: meta.filename, stream: Readable.from(generateChunks()) };
+  return { filename: meta.filename, stream: Readable.from(databaseCsvChunks(userId, meta)) };
 }
 
 // ---------------------------------------------------------------------------

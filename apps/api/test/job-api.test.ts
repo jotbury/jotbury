@@ -737,6 +737,15 @@ test('B: insert after a block (index or heading, or at the end); version check; 
   const conflictNoDoc = await v1('PATCH', `/v1/pages/${empty2.id}/content`, tok, { op: 'insert_after', content: [para('x')], baseVersion: 3 });
   assert.equal(conflictNoDoc.status, 409);
   assert.equal(conflictNoDoc.body.error.currentVersion, 0);
+  // PUT answers the same, on every run (before, only a race between two writers came here)
+  const putNoDoc = await v1('PUT', `/v1/pages/${empty2.id}/content`, tok, { document: { type: 'doc', content: [para('x')] }, baseVersion: 3 });
+  assert.equal(putNoDoc.status, 409, JSON.stringify(putNoDoc.body));
+  assert.deepEqual([putNoDoc.body.error.currentVersion, putNoDoc.body.error.updatedAt], [0, null]);
+  // what is not a page change, a document or a list size is refused, and nothing is stored
+  assert.equal((await v1('PATCH', `/v1/pages/${empty2.id}`, tok, { title: 5 })).status, 400);
+  assert.equal((await v1('PUT', `/v1/pages/${empty2.id}/content`, tok, { document: 5 })).status, 400);
+  assert.equal((await v1('GET', `/v1/pages/${empty2.id}/blocks?limit=none`, tok)).status, 400);
+  assert.deepEqual((await v1('GET', `/v1/pages/${empty2.id}/blocks`, tok)).body.items, []);
   const noDocReplace = await v1('PATCH', `/v1/pages/${empty2.id}/content`, tok, { op: 'replace_section', heading: { text: 'H' }, content: [para('x')] });
   assert.equal(noDocReplace.status, 404);
 

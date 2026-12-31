@@ -118,9 +118,9 @@ On Windows and Linux, use Ctrl where this says Cmd.
 
 - **One page:** open its **⋯** menu and choose **Export as Markdown (.md)**, **Export as HTML (.html)** or **Export as PDF**. PDF opens your browser's print window.
 - **A database:** open its **⋯** menu and choose **Export as CSV (.csv)**. A spreadsheet program can open this file.
-- **Everything you can see:** open the menu at the top left and choose **Export workspace (pages you can access)**. You get a zip file of your pages and their images.
+- **Everything you can see** (for owners and admins of a workspace): open the menu at the top left and choose **Export workspace (pages you can access)**. You get a zip file of your pages, their images, and one CSV file per database.
 
-The workspace export does **not** include what is in your database columns. Export each database as CSV too.
+Uploaded files other than images are not in the zip.
 It also leaves out the trash, and pages you cannot open.
 
 To bring pages in, choose **Import** in the left bar. It takes Markdown and text files, or a zip of them.

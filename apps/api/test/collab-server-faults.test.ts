@@ -5,6 +5,8 @@
 import { test, before, beforeEach, after, afterEach, mock } from 'node:test';
 import assert from 'node:assert/strict';
 import type pg from 'pg';
+// @ts-expect-error ws ships no types and @types/ws is not installed
+import WebSocket from 'ws';
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
 import * as Y from 'yjs';
 import * as encoding from 'lib0/encoding';
@@ -647,11 +649,10 @@ test('joining a page whose room cannot be opened closes that connection for now,
     },
   });
   const ticket = JSON.parse((await app.inject({ method: 'POST', url: '/collab/ticket', headers: auth(actor.token), payload: { pageId: page.id } })).body).ticket;
+  const base = await app.listen({ port: 0, host: '127.0.0.1' });
   const lines = await logged(async () => {
-    const ws = await (app as never as { injectWS: (path: string, opts: object) => Promise<any> }).injectWS(`/collab/${page.id}`, {
-      headers: { host: 'localhost', origin: 'http://localhost', 'sec-websocket-protocol': `jotbury.collab.v1, ticket.${ticket}` },
-    });
-    assert.equal(await new Promise((resolve) => ws.on('close', resolve)), 1013);
+    const ws = new WebSocket(`${base.replace('http', 'ws')}/collab/${page.id}`, ['jotbury.collab.v1', `ticket.${ticket}`], { origin: base });
+    assert.equal(await new Promise((resolve, reject) => ws.on('close', resolve).on('error', reject)), 1013);
   });
   assert.ok(lines.some((l) => l.msg === 'collab join failed' && l.pageId === page.id && /ECONNREFUSED/.test(l.error)), JSON.stringify(lines));
 });

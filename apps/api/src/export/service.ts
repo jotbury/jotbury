@@ -1,14 +1,18 @@
 import fs from 'node:fs';
 import { Transform } from 'node:stream';
 import { Zip, ZipDeflate, ZipPassThrough } from 'fflate';
-import { docToHtml, docToMarkdown, ExportBudgetError, EXPORT_OUTPUT_BUDGET_BYTES } from '@jotbury/shared';
+import { docToHtml, docToMarkdown, ExportBudgetError, EXPORT_OUTPUT_BUDGET_BYTES, type PropertyType } from '@jotbury/shared';
 import { withIdentity } from '../middleware/auth.ts';
 import { NotFoundError, requireRole } from '../permissions.ts';
 import { PAGE_ORDER } from '../ordering.ts';
 import { imagePath } from '../images/service.ts';
+import { databaseCsvChunks } from '../databases/csv.ts';
+import type { DbPropertyRecord } from '../databases/values.ts';
 import { audit, AUDIT_ACTIONS, type AuditContext } from '../audit.ts';
 
 export const MAX_EXPORT_PAGES = 20_000;
+/** The zip format this writer makes counts its entries in 16 bits: past this the archive would open as empty. */
+export const MAX_EXPORT_ENTRIES = 65_535;
 export const MAX_EXPORT_BYTES = 500 * 1024 * 1024; // 500 MB
 /** One exported page (its Markdown or HTML text) may not exceed this: a page that renders larger is refused (413). */
 export const MAX_EXPORT_PAGE_BYTES = EXPORT_OUTPUT_BUDGET_BYTES; // 20 MB
@@ -57,6 +61,7 @@ export function sanitizeFilename(raw: string | null | undefined, fallback = 'Unt
     .trim()
     .replace(/[. ]+$/, '')
     .slice(0, 80)
+    .replace(/[\ud800-\udbff]$/, '') // the cut can halve an emoji; half of one becomes U+FFFD in the zip
     .replace(/[. ]+$/, '')
     .trim();
   if (!cleaned || cleaned === '.' || cleaned === '..') {
@@ -430,6 +435,7 @@ function buildPagePaths(pages: ExportPageRow[]): Map<string, string> {
     if (parentId === null) {
       // Reserve top-level archive metadata/asset names so pages never collide with them.
       usedNames.add('assets');
+      usedNames.add('databases');
       usedNames.add('export-info');
     }
     for (const p of siblings) {
@@ -461,6 +467,7 @@ function buildPagePaths(pages: ExportPageRow[]): Map<string, string> {
 export interface WorkspaceExportLimits {
   maxPages?: number;
   maxBytes?: number;
+  maxEntries?: number;
 }
 
 export async function exportWorkspaceZip(
@@ -484,12 +491,18 @@ export async function exportWorkspaceZip(
     const pages = await tx.page.findMany({
       where: { workspaceId, deletedAt: null },
       orderBy: PAGE_ORDER,
-      select: { id: true, parentId: true, title: true, createdAt: true, updatedAt: true },
+      select: { id: true, parentId: true, databaseId: true, title: true, createdAt: true, updatedAt: true },
     });
 
     if (pages.length > maxPages) {
       throw new ExportLimitError(`workspace exceeds maximum exportable page count (${maxPages})`);
     }
+
+    const databases = await tx.database.findMany({
+      where: { workspaceId, page: { deletedAt: null } },
+      orderBy: [{ name: 'asc' }, { id: 'asc' }],
+      include: { properties: { orderBy: [{ position: 'asc' }, { id: 'asc' }] } },
+    });
 
     const pageIds = pages.map((p) => p.id);
     const images =
@@ -512,7 +525,30 @@ export async function exportWorkspaceZip(
       }
     }
 
-    return { workspace, pages, images };
+    return { workspace, pages, images, databases };
+  });
+
+  const usedDbNames = new Set<string>();
+  const databaseEntries = data.databases.map((db) => {
+    const base = sanitizeFilename(db.name, 'Untitled');
+    let candidate = base;
+    let n = 2;
+    while (usedDbNames.has(candidate.toLowerCase())) {
+      candidate = `${base} (${n++})`;
+    }
+    usedDbNames.add(candidate.toLowerCase());
+    const properties: DbPropertyRecord[] = db.properties.map((p) => ({
+      ...p,
+      type: p.type as PropertyType,
+    }));
+    return {
+      id: db.id,
+      workspaceId: db.workspaceId,
+      name: db.name,
+      pageId: db.pageId,
+      path: `databases/${candidate}.csv`,
+      properties,
+    };
   });
 
   const pageTitles: Record<string, string> = {};
@@ -567,7 +603,7 @@ export async function exportWorkspaceZip(
 
   const exportedAt = new Date().toISOString();
   const rlsScopeNotice =
-    'This archive contains only the pages visible to the exporting user. Private pages owned by other users, teamspaces the exporter has not joined, and deleted (trashed) pages are not included.';
+    'This archive contains only the pages visible to the exporting user, and the databases on them. Private pages owned by other users, teamspaces the exporter has not joined, and deleted (trashed) pages are not included. Uploaded files other than images are not included.';
 
   const manifestJson = JSON.stringify(
     {
@@ -576,15 +612,24 @@ export async function exportWorkspaceZip(
       exportedAt,
       scopeNote: rlsScopeNotice,
       pageCount: data.pages.length,
+      databaseCount: databaseEntries.length,
       assetCount: assetFiles.length,
       missingAssets: missingAssetIds,
       pages: data.pages.map((p) => ({
         id: p.id,
         title: p.title,
         parentId: p.parentId,
+        databaseId: p.databaseId,
         path: pagePaths.get(p.id) ?? `${p.id}.md`,
         createdAt: p.createdAt.toISOString(),
         updatedAt: p.updatedAt.toISOString(),
+      })),
+      databases: databaseEntries.map((db) => ({
+        id: db.id,
+        name: db.name,
+        pageId: db.pageId,
+        path: db.path,
+        columns: db.properties.map((p) => p.name),
       })),
     },
     null,
@@ -597,6 +642,7 @@ export async function exportWorkspaceZip(
     `- **Workspace:** ${data.workspace.name} (${data.workspace.id})`,
     `- **Exported at:** ${exportedAt}`,
     `- **Pages exported:** ${data.pages.length}`,
+    `- **Databases exported:** ${databaseEntries.length}`,
     `- **Assets exported:** ${assetFiles.length}`,
     `- **Missing assets:** ${missingAssetIds.length}`,
     '',
@@ -619,6 +665,7 @@ export async function exportWorkspaceZip(
     `Workspace: ${data.workspace.name} (${data.workspace.id})`,
     `Exported at: ${exportedAt}`,
     `Pages: ${data.pages.length}`,
+    `Databases: ${databaseEntries.length}`,
     `Assets: ${assetFiles.length}`,
     `Missing assets: ${missingAssetIds.length}`,
     '',
@@ -627,6 +674,7 @@ export async function exportWorkspaceZip(
     'Structure:',
     '- EXPORT-INFO.md: Export summary, access scope, and any missing asset IDs',
     '- *.md: Markdown documents mirroring the workspace page hierarchy',
+    '- databases/: One CSV file per database, with the values of its columns',
     '- assets/: Image attachments referenced by the Markdown files',
     '- index.json: Page hierarchy manifest (ids, titles, parents, paths)',
     '',
@@ -637,6 +685,10 @@ export async function exportWorkspaceZip(
     { path: 'index.json', bytes: Buffer.from(manifestJson, 'utf8') },
     { path: 'README.txt', bytes: Buffer.from(readme, 'utf8') },
   ];
+  const maxEntries = limits.maxEntries ?? MAX_EXPORT_ENTRIES;
+  if (staticEntries.length + data.pages.length + databaseEntries.length + assetFiles.length > maxEntries) {
+    throw new ExportLimitError(`workspace exceeds maximum exportable file count (${maxEntries})`);
+  }
   for (const entry of staticEntries) {
     totalBytes += entry.bytes.byteLength;
     if (totalBytes > maxBytes) {
@@ -657,6 +709,7 @@ export async function exportWorkspaceZip(
       tokenId: auditCtx?.tokenId ?? null,
       meta: {
         pageCount: data.pages.length,
+        databaseCount: databaseEntries.length,
         imageCount: assetFiles.length,
         missingAssetCount: missingAssetIds.length,
         totalBytes: finalTotalBytes,
@@ -729,6 +782,25 @@ export async function exportWorkspaceZip(
           file.push(mdBytes, true);
           await bp.waitDrain();
         }
+      }
+
+      for (const db of databaseEntries) {
+        if (bp.stream.destroyed) return;
+        const file = new ZipDeflate(db.path, { level: 6 });
+        zip.add(file);
+        for await (const chunk of databaseCsvChunks(userId, db)) {
+          if (bp.stream.destroyed) return;
+          const bytes = Buffer.from(chunk, 'utf8');
+          finalTotalBytes += bytes.byteLength;
+          if (finalTotalBytes > maxBytes) {
+            throw new ExportLimitError('workspace export exceeds maximum size limit');
+          }
+          file.push(bytes, false);
+          await bp.waitDrain();
+        }
+        if (bp.stream.destroyed) return;
+        file.push(new Uint8Array(0), true);
+        await bp.waitDrain();
       }
 
       for (const asset of assetFiles) {
