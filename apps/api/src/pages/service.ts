@@ -579,14 +579,25 @@ export async function deletePage(userId: string, pageId: string, auditCtx?: Audi
     });
     if (!liveRoot) throw new NotFoundError();
 
+    // OFFSET 0 keeps the two lookups apart; joined with OR every page found was compared with every page of the workspace, and 900 rows ran into the 5 second limit.
     const rows = await tx.$queryRaw<{ id: string }[]>`
       WITH RECURSIVE tree(id) AS (
         SELECT id FROM pages WHERE id = ${root.id} AND workspace_id = ${root.workspaceId} AND deleted_at IS NULL
         UNION
-        SELECT p.id FROM pages p JOIN tree t ON TRUE
-         WHERE p.workspace_id = ${root.workspaceId} AND p.deleted_at IS NULL
-           AND (p.parent_id = t.id
-             OR p.database_id IN (SELECT d.id FROM databases d WHERE d.page_id = t.id))
+        SELECT child.id
+          FROM tree t
+          CROSS JOIN LATERAL (
+            (SELECT p.id, p.deleted_at FROM pages p
+              WHERE p.parent_id = t.id AND p.workspace_id = (SELECT ${root.workspaceId}::text)
+              OFFSET 0)
+            UNION ALL
+            (SELECT p.id, p.deleted_at FROM databases d JOIN pages p ON p.database_id = d.id
+              AND p.workspace_id = (SELECT ${root.workspaceId}::text)
+              WHERE d.page_id = t.id
+              OFFSET 0)
+          ) child
+         -- the date out here and the workspace as a sub-select: see listTrash
+         WHERE child.deleted_at IS NULL
       )
       SELECT id FROM tree LIMIT 10001
     `;

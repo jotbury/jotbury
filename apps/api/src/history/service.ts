@@ -674,22 +674,29 @@ export async function listTrash(
 
     const rows = await tx.$queryRaw<TrashRowDb[]>`
       WITH RECURSIVE
+      -- once for the whole list: to look at a table is to check who may see it, far too slow to do for each page
+      trashed_tables AS MATERIALIZED (
+        SELECT d.id, host.deleted_at
+          FROM databases d
+          JOIN pages host ON host.id = d.page_id
+         WHERE d.workspace_id = (SELECT ${workspaceId}::text)
+           AND host.deleted_at IS NOT NULL
+      ),
       top_trashed AS (
         SELECT p.id, p.title, p.icon, p.parent_id, p.deleted_at, p.deleted_by
           FROM pages p
           LEFT JOIN pages parent
             ON parent.id = p.parent_id
            AND parent.workspace_id = p.workspace_id
-         WHERE p.workspace_id = ${workspaceId}
+         WHERE p.workspace_id = (SELECT ${workspaceId}::text)
            AND p.deleted_at IS NOT NULL
            AND (p.parent_id IS NULL OR parent.id IS NULL OR parent.deleted_at IS NULL)
            -- rows trashed together with their database belong to that one entry
            AND NOT EXISTS (
-             SELECT 1 FROM databases d
-               JOIN pages host ON host.id = d.page_id
-              WHERE d.id = p.database_id
+             SELECT 1 FROM trashed_tables tt
+              WHERE tt.id = p.database_id
                 -- one delete stamps everything it takes with the same instant
-                AND host.deleted_at = p.deleted_at
+                AND tt.deleted_at = p.deleted_at
            )
       ),
       descendants(root_id, id) AS (
@@ -697,11 +704,21 @@ export async function listTrash(
         UNION
         SELECT d.root_id, child.id
           FROM descendants d
-          JOIN pages child
-            ON (child.parent_id = d.id
-                OR child.database_id IN (SELECT db.id FROM databases db WHERE db.page_id = d.id))
-           AND child.workspace_id = ${workspaceId}
-           AND child.deleted_at IS NOT NULL
+          CROSS JOIN LATERAL (
+            (SELECT p.id, p.deleted_at FROM pages p
+              WHERE p.parent_id = d.id
+                AND p.workspace_id = (SELECT ${workspaceId}::text)
+              OFFSET 0)
+            UNION ALL
+            (SELECT p.id, p.deleted_at FROM databases db JOIN pages p ON p.database_id = db.id
+              AND p.workspace_id = (SELECT ${workspaceId}::text)
+              WHERE db.page_id = d.id
+              OFFSET 0)
+          ) child
+         -- Two things keep Postgres on the index by parent, whatever it last counted: the date is compared out here, or it
+         -- may read the whole Trash for every page in it; and the workspace is a sub-select, or one that is new to it counts
+         -- as a single page and is read whole for every page.
+         WHERE child.deleted_at IS NOT NULL
       ),
       counts AS (
         SELECT root_id, (COUNT(*) - 1)::int AS descendant_count
@@ -761,13 +778,21 @@ export async function restoreFromTrash(
            AND workspace_id = ${root.workspaceId}
            AND deleted_at IS NOT NULL
         UNION
-        SELECT p.id FROM pages p
-          JOIN tree t ON TRUE
-         WHERE p.workspace_id = ${root.workspaceId}
-           AND (p.parent_id = t.id
-             OR p.database_id IN (SELECT d.id FROM databases d WHERE d.page_id = t.id))
-           AND p.deleted_at IS NOT NULL
-           AND p.deleted_at = (SELECT r.deleted_at FROM pages r WHERE r.id = ${root.id})
+        SELECT child.id
+          FROM tree t
+          CROSS JOIN LATERAL (
+            (SELECT p.id, p.deleted_at FROM pages p
+              WHERE p.parent_id = t.id
+                AND p.workspace_id = (SELECT ${root.workspaceId}::text)
+              OFFSET 0)
+            UNION ALL
+            (SELECT p.id, p.deleted_at FROM databases d JOIN pages p ON p.database_id = d.id
+              AND p.workspace_id = (SELECT ${root.workspaceId}::text)
+              WHERE d.page_id = t.id
+              OFFSET 0)
+          ) child
+         -- the date out here and the workspace as a sub-select: see listTrash
+         WHERE child.deleted_at = (SELECT r.deleted_at FROM pages r WHERE r.id = ${root.id})
       )
       SELECT id FROM tree LIMIT 10001
     `;

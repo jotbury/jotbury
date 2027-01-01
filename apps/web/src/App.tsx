@@ -350,8 +350,15 @@ function AppUntilSignOut({ onSignedOut }: { onSignedOut: () => void }) {
     setFavorites(res.items);
   }, []);
 
+  const pagesMadeRef = useRef(0);
   const refreshPages = useCallback(async (ws: WorkspaceWithRole) => {
-    const all = (await api.listAllPages(ws.id)) as PageWithSpace[];
+    // A page made here while the list was on its way may be missing from it, and would disappear: ask again.
+    let all: PageWithSpace[];
+    let made: number;
+    do {
+      made = pagesMadeRef.current;
+      all = (await api.listAllPages(ws.id)) as PageWithSpace[];
+    } while (made !== pagesMadeRef.current);
     // Another workspace was opened meanwhile (a link to a page of it): this list is not the one to show any more.
     if (activeWsRef.current?.id !== ws.id) return;
     const { roots, byParent } = sidebarTree(all);
@@ -516,6 +523,7 @@ function AppUntilSignOut({ onSignedOut }: { onSignedOut: () => void }) {
       if (!activeWs) return;
       try {
         const p = await api.createPage(activeWs.id, '', parentId);
+        pagesMadeRef.current += 1;
         setChildren((c) => ({ ...c, [parentId]: [...(c[parentId] ?? []), p] }));
         setExpanded((cur) => {
           const next = new Set(cur).add(parentId);
@@ -537,6 +545,7 @@ function AppUntilSignOut({ onSignedOut }: { onSignedOut: () => void }) {
       if (!activeWs) return;
       try {
         const p = await api.createPage(activeWs.id, '', null);
+        pagesMadeRef.current += 1;
         setPages((cur) => [...cur, p]);
         setPageNotFound(false);
         setActivePage(p);
@@ -553,6 +562,7 @@ function AppUntilSignOut({ onSignedOut }: { onSignedOut: () => void }) {
       if (!activeWs) return null;
       try {
         const p = await api.createPage(activeWs.id, '', parentId);
+        pagesMadeRef.current += 1;
         setChildren((c) => ({ ...c, [parentId]: [...(c[parentId] ?? []), p] }));
         setExpanded((cur) => {
           const next = new Set(cur).add(parentId);
@@ -892,6 +902,7 @@ function AppUntilSignOut({ onSignedOut }: { onSignedOut: () => void }) {
           visibility,
           teamspaceId: teamspaceId ?? null,
         });
+        pagesMadeRef.current += 1;
         setPages((cur) => [...cur, p]);
         setPageNotFound(false);
         setActivePage(p);

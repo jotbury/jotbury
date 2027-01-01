@@ -75,3 +75,28 @@ test(`database CSV export: a database with more than ${CSV_EXPORT_MAX_ROWS} rows
   assert.equal(over.statusCode, 413, over.body);
   assert.deepEqual(JSON.parse(over.body), { error: `CSV export exceeds ${CSV_EXPORT_MAX_ROWS} rows` });
 });
+
+test('database CSV export: a row in the trash is not in the file, and is back after it is restored', async () => {
+  const owner = await registerActor(app, 'csvtrash');
+  const headers = auth(owner.token);
+  const db = await app.inject({ method: 'POST', url: `/workspaces/${owner.workspaceId}/databases`, headers, payload: { name: 'Trash db' } });
+  assert.equal(db.statusCode, 200, db.body);
+  const id = (JSON.parse(db.body) as { id: string }).id;
+  const add = async (title: string) => {
+    const row = await app.inject({ method: 'POST', url: `/databases/${id}/rows`, headers, payload: { title } });
+    assert.equal(row.statusCode, 200, row.body);
+    return (JSON.parse(row.body) as { id: string }).id;
+  };
+  const csv = async () => (await app.inject({ method: 'GET', url: `/databases/${id}/export.csv`, headers })).body;
+  const asRow = await add('deleted-as-row');
+  const asPage = await add('deleted-as-page');
+  await add('kept');
+  for (const url of [`/rows/${asRow}`, `/pages/${asPage}`]) {
+    const del = await app.inject({ method: 'DELETE', url, headers });
+    assert.equal(del.statusCode, 200, del.body);
+  }
+  assert.equal(await csv(), 'Name\r\nkept\r\n');
+  const back = await app.inject({ method: 'POST', url: `/pages/${asPage}/restore-from-trash`, headers });
+  assert.equal(back.statusCode, 200, back.body);
+  assert.equal(await csv(), 'Name\r\ndeleted-as-page\r\nkept\r\n');
+});

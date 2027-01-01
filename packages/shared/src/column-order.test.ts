@@ -3,53 +3,57 @@ import { test } from 'node:test';
 import {
   moveColumn,
   nudgeColumn,
-  pinTitleFirst,
   reorderVisibleColumns,
 } from './column-order.ts';
 
-test('pinTitleFirst moves title property to index 0 when present', () => {
-  assert.deepEqual(pinTitleFirst(['a', 't', 'b'], 't'), ['t', 'a', 'b']);
-  assert.deepEqual(pinTitleFirst(['t', 'a', 'b'], 't'), ['t', 'a', 'b']);
-  assert.deepEqual(pinTitleFirst(['a', 'b'], 'missing'), ['a', 'b']);
-  assert.deepEqual(pinTitleFirst(['a', 'b'], null), ['a', 'b']);
-});
+test('moveColumn reorders every column including index 0', () => {
+  const empty: string[] = [];
+  const movedEmpty = moveColumn(empty, 0, 1);
+  assert.deepEqual(movedEmpty, []);
+  assert.notEqual(movedEmpty, empty);
 
-test('moveColumn reorders columns and keeps title locked at index 0', () => {
-  assert.deepEqual(moveColumn([], 0, 1, 't'), []);
-  assert.deepEqual(moveColumn(['t', 'a', 'b'], -1, 1, 't'), ['t', 'a', 'b']);
-  assert.deepEqual(moveColumn(['t', 'a', 'b'], 3, 1, 't'), ['t', 'a', 'b']);
+  const cols = ['t', 'a', 'b'];
+  const outNeg = moveColumn(cols, -1, 1);
+  assert.deepEqual(outNeg, ['t', 'a', 'b']);
+  assert.notEqual(outNeg, cols);
 
-  // Title cannot move from index 0
-  assert.deepEqual(moveColumn(['t', 'a', 'b'], 0, 2, 't'), ['t', 'a', 'b']);
+  const outHigh = moveColumn(cols, 3, 1);
+  assert.deepEqual(outHigh, ['t', 'a', 'b']);
+  assert.notEqual(outHigh, cols);
 
-  // Other columns cannot move before title at index 0
-  assert.deepEqual(moveColumn(['t', 'a', 'b'], 1, 0, 't'), ['t', 'a', 'b']);
-  assert.deepEqual(moveColumn(['t', 'a', 'b'], 2, 0, 't'), ['t', 'b', 'a']);
+  const same = moveColumn(cols, 1, 1);
+  assert.deepEqual(same, ['t', 'a', 'b']);
+  assert.notEqual(same, cols);
 
-  // Normal move right and left, clamping out-of-range targets
-  assert.deepEqual(moveColumn(['t', 'a', 'b', 'c'], 1, 10, 't'), ['t', 'b', 'c', 'a']);
-  assert.deepEqual(moveColumn(['t', 'a', 'b', 'c'], 3, -5, 't'), ['t', 'c', 'a', 'b']);
+  // First column ('t') moves right
+  assert.deepEqual(moveColumn(['t', 'a', 'b'], 0, 2), ['a', 'b', 't']);
 
-  // Without title lock, index 0 can move
-  assert.deepEqual(moveColumn(['a', 'b', 'c'], 0, 2), ['b', 'c', 'a']);
+  // Other columns move to index 0
+  assert.deepEqual(moveColumn(['t', 'a', 'b'], 1, 0), ['a', 't', 'b']);
+  assert.deepEqual(moveColumn(['t', 'a', 'b'], 2, 0), ['b', 't', 'a']);
+
+  // Clamping out-of-range targets both ways
+  assert.deepEqual(moveColumn(['t', 'a', 'b', 'c'], 1, 10), ['t', 'b', 'c', 'a']);
+  assert.deepEqual(moveColumn(['t', 'a', 'b', 'c'], 3, -5), ['c', 't', 'a', 'b']);
 });
 
 test('nudgeColumn moves a column one step left or right', () => {
-  assert.deepEqual(nudgeColumn(['t', 'a', 'b', 'c'], 'b', 'left', 't'), ['t', 'b', 'a', 'c']);
-  assert.deepEqual(nudgeColumn(['t', 'a', 'b', 'c'], 'b', 'right', 't'), ['t', 'a', 'c', 'b']);
-  assert.deepEqual(nudgeColumn(['t', 'a', 'b'], 'a', 'left', 't'), ['t', 'a', 'b']);
-  assert.deepEqual(nudgeColumn(['t', 'a', 'b'], 'missing', 'right', 't'), ['t', 'a', 'b']);
+  assert.deepEqual(nudgeColumn(['t', 'a', 'b', 'c'], 'b', 'left'), ['t', 'b', 'a', 'c']);
+  assert.deepEqual(nudgeColumn(['t', 'a', 'b', 'c'], 'b', 'right'), ['t', 'a', 'c', 'b']);
+  assert.deepEqual(nudgeColumn(['t', 'a', 'b'], 't', 'left'), ['t', 'a', 'b']);
+  assert.deepEqual(nudgeColumn(['t', 'a', 'b'], 'b', 'right'), ['t', 'a', 'b']);
+  assert.deepEqual(nudgeColumn(['t', 'a', 'b'], 'missing', 'right'), ['t', 'a', 'b']);
 });
 
 test('reorderVisibleColumns updates visible slots while preserving hidden columns', () => {
   const all = ['t', 'h1', 'a', 'h2', 'b', 'c'];
   const visible = ['t', 'a', 'b', 'c'];
   assert.deepEqual(
-    reorderVisibleColumns(all, visible, 1, 3, 't'),
+    reorderVisibleColumns(all, visible, 1, 3),
     ['t', 'h1', 'b', 'h2', 'c', 'a'],
   );
   assert.deepEqual(
-    reorderVisibleColumns(all, visible, 0, 2, 't'),
-    ['t', 'h1', 'a', 'h2', 'b', 'c'],
+    reorderVisibleColumns(all, visible, 0, 2),
+    ['a', 'h1', 'b', 'h2', 't', 'c'],
   );
 });

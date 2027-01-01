@@ -145,3 +145,11 @@ test('extractDocText never throws on malformed or hostile inputs', () => {
   );
   assert.equal(extractDocText(hostile), '');
 });
+
+test('extractDocText reads a bare list of blocks, and stops when the space between two of them reaches the limit', () => {
+  const p = (text: string) => ({ type: 'paragraph', content: [{ type: 'text', text }] });
+  const blocks = [p('abc'), p('def')];
+  assert.equal(extractDocText(blocks), 'abc def');
+  assert.equal(extractDocText(blocks, 5), 'abc d');
+  assert.equal(extractDocText(blocks, 4), 'abc');
+});

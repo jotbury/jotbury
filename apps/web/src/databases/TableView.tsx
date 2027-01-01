@@ -434,10 +434,6 @@ export function TableView({
 
   const frozenCount = Math.max(0, Math.min(5, viewConfig.frozenColumns ?? 0, visibleProps.length));
   const wrapCells = viewConfig.wrapCells === true;
-  const titlePropId = useMemo(
-    () => properties.find((p) => p.type === 'title')?.id ?? null,
-    [properties],
-  );
   const allOrderedIds = useMemo(
     () => getOrderedProperties(properties, viewConfig).map((p) => p.id),
     [properties, viewConfig],
@@ -478,11 +474,10 @@ export function TableView({
   }
 
   function startColumnDrag(e: React.PointerEvent, prop: DatabaseProperty, colIdx: number) {
-    if (!canShape || !onReorderColumns || prop.type === 'title' || e.button !== 0) return;
+    if (!canShape || !onReorderColumns || e.button !== 0 || e.ctrlKey) return;
     const startX = e.clientX;
     let dragging = false;
     let currentOverIdx = colIdx;
-    const minTargetIdx = visibleProps[0]?.type === 'title' ? 1 : 0;
 
     const onMove = (ev: PointerEvent) => {
       if (!dragging && Math.abs(ev.clientX - startX) < 5) return;
@@ -504,7 +499,7 @@ export function TableView({
           bestIdx = idx;
         }
       }
-      currentOverIdx = Math.max(minTargetIdx, Math.min(visibleProps.length - 1, bestIdx));
+      currentOverIdx = Math.max(0, Math.min(visibleProps.length - 1, bestIdx));
       setColDrag({ propId: prop.id, fromIdx: colIdx, overIdx: currentOverIdx });
     };
 
@@ -520,7 +515,6 @@ export function TableView({
             visiblePropIds,
             colIdx,
             currentOverIdx,
-            titlePropId,
           );
           onReorderColumns(nextOrder);
         }
@@ -532,12 +526,12 @@ export function TableView({
   }
 
   function handleHeaderKeyDown(e: React.KeyboardEvent, prop: DatabaseProperty, colIdx: number) {
-    if (!canShape || !onReorderColumns || prop.type === 'title') return;
+    if (!canShape || !onReorderColumns) return;
     if (!e.altKey || e.ctrlKey || e.metaKey) return;
     if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
     e.preventDefault();
     const targetIdx = e.key === 'ArrowLeft' ? colIdx - 1 : colIdx + 1;
-    const nextVisible = moveColumn(visiblePropIds, colIdx, targetIdx, titlePropId);
+    const nextVisible = moveColumn(visiblePropIds, colIdx, targetIdx);
     const moved = nextVisible.some((id, idx) => id !== visiblePropIds[idx]);
     if (!moved) return;
     const nextOrder = reorderVisibleColumns(
@@ -545,7 +539,6 @@ export function TableView({
       visiblePropIds,
       colIdx,
       targetIdx,
-      titlePropId,
     );
     onReorderColumns(nextOrder);
     requestAnimationFrame(() => {
@@ -1421,6 +1414,12 @@ export function TableView({
                   width,
                   minWidth: width,
                   ...(isFrozen ? { left: frozenLeftOffsets[colIdx] } : {}),
+                }}
+                onContextMenu={(e) => {
+                  // Ignore contextmenu events bubbling from the portaled menu itself.
+                  if (locked || !(e.target instanceof Node) || !e.currentTarget.contains(e.target)) return;
+                  e.preventDefault();
+                  setHeaderMenuPropId(prop.id);
                 }}
               >
                 <button
